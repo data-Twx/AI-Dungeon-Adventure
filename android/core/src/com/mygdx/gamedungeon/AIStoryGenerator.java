@@ -10,7 +10,7 @@ import com.badlogic.gdx.utils.JsonValue;
 
 public class AIStoryGenerator {
     private static final String HUGGINGFACE_API_URL = "https://api-inference.huggingface.co/models/gpt2";
-    private static final String HUGGINGFACE_API_KEY = "TA_CLEF_API_HUGGINGFACE"; // Remplace par ta clé
+    private static final String HUGGINGFACE_API_KEY = "TA_CLEF_API_HUGGINGFACE"; // Remplace par ta clé API Hugging Face
 
     public interface StoryGenerationCallback {
         void onSuccess(String story);
