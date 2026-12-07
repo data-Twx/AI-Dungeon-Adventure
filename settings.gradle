@@ -1,6 +1,17 @@
 pluginManagement {
     repositories {
         gradlePluginPortal()
+        mavenCentral() // Pour la plupart des dépendances
+        maven { url 'https://oss.sonatype.org/content/repositories/snapshots/' } // Pour les versions snapshot (si nécessaire)
+        flatDir {
+        dirs 'libs' // Optionnel : si tu as des dépendances locales dans un dossier `libs`
+    }
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        google()
         mavenCentral()
     }
 }
@@ -8,4 +19,3 @@ pluginManagement {
 rootProject.name = 'AI-Dungeon-Adventure'
 include 'core'
 include 'desktop'
-include 'android'

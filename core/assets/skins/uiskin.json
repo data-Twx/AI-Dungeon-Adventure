@@ -1,0 +1,25 @@
+{
+  "com.badlogic.gdx.scenes.scene2d.ui.Skin": {
+    "default-font": "fonts/Roboto-Light.ttf",
+    "com.badlogic.gdx.graphics.Color": {
+      "white": { "r": 1, "g": 1, "b": 1, "a": 1 },
+      "black": { "r": 0, "g": 0, "b": 0, "a": 1 }
+    },
+    "com.badlogic.gdx.scenes.scene2d.ui.Button$ButtonStyle": {
+      "default": {
+        "up": "default-round",
+        "down": "default-round-down",
+        "font": "default-font",
+        "fontColor": "white"
+      }
+    },
+    "com.badlogic.gdx.scenes.scene2d.ui.TextButton$TextButtonStyle": {
+      "default": {
+        "up": "default-round",
+        "down": "default-round-down",
+        "font": "default-font",
+        "fontColor": "white"
+      }
+    }
+  }
+}
