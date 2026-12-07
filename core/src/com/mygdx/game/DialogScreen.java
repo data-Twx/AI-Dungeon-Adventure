@@ -2,8 +2,8 @@ package com.mygdx.game;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
@@ -15,6 +15,8 @@ import java.nio.file.Path;
 
 public class DialogScreen implements Screen {
     private static final Path SAVE_FILE = Path.of("save_story.txt");
+    // Fond uni sombre (aucune image externe nécessaire pour l'instant)
+    private static final Color BACKGROUND_COLOR = new Color(0.08f, 0.08f, 0.12f, 1f);
 
     private final Stage stage;
     private final Skin skin;
@@ -30,12 +32,6 @@ public class DialogScreen implements Screen {
         this.stage = new Stage(new ScreenViewport());
         this.skin = new Skin(Gdx.files.internal("skins/uiskin.json"));
         this.mistralClient = new MistralClient();
-
-        // Fond d'écran
-        Texture backgroundTexture = new Texture(Gdx.files.internal("backgrounds/dialog_background.jpg"));
-        Image background = new Image(backgroundTexture);
-        background.setFillParent(true);
-        stage.addActor(background);
 
         // Zone de texte pour l'histoire (reprend la sauvegarde si elle existe)
         String initialText = loadSave();
@@ -149,6 +145,7 @@ public class DialogScreen implements Screen {
 
     @Override
     public void render(float delta) {
+        Gdx.gl.glClearColor(BACKGROUND_COLOR.r, BACKGROUND_COLOR.g, BACKGROUND_COLOR.b, BACKGROUND_COLOR.a);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         stage.act(delta);
         stage.draw();
