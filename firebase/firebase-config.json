@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "TA_PROJECT_NUMBER",
+    "firebase_url": "https://ton-projet.firebaseio.com",
+    "project_id": "ton-projet",
+    "storage_bucket": "ton-projet.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:TA_APP_ID:android:TA_APP_ID",
+        "android_client_info": {
+          "package_name": "com.mygdx.gamedungeon"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "TA_CLEF_API_FIREBASE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
