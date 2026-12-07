@@ -1,6 +1,15 @@
 # AI Dungeon Adventure
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
 Jeu d'aventure textuel interactif propulsé par l'API **Mistral**, développé en Java avec **libGDX**.
+
+## 📜 Licence
+Ce projet est sous **licence MIT**. Vous pouvez donc librement utiliser, modifier et distribuer ce code, même dans un cadre commercial, à condition d'inclure une copie de la licence et de l'avis de copyright.
+
+Consultez le fichier [LICENSE](LICENSE) pour plus de détails.
+
+---
 
 ## 🎮 Lancer le jeu (Windows 11)
 
@@ -51,3 +60,6 @@ curl -X POST "http://localhost:8080/reset"
 core/src/com/mygdx/game/    → MainGame, DialogScreen, MistralClient
 desktop/src/com/mygdx/game/ → DesktopLauncher, WebServer
 ```
+
+---
+© 2026 [ton pseudo] – Projet sous licence MIT
