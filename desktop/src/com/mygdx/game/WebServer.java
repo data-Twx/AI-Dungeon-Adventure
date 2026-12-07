@@ -20,6 +20,20 @@ public class WebServer extends NanoHTTPD {
         }
     }
 
+    /**
+     * Permet de lancer UNIQUEMENT le serveur web, sans ouvrir la fenêtre du jeu :
+     * gradlew desktop:runWebServer
+     */
+    public static void main(String[] args) {
+        startServer();
+        System.out.println("Appuyez sur Entrée pour arrêter le serveur...");
+        try {
+            System.in.read();
+        } catch (IOException e) {
+            // ignore
+        }
+    }
+
     @Override
     public Response serve(IHTTPSession session) {
         String path = session.getUri();
