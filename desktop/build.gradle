@@ -26,6 +26,14 @@ application {
     mainClass = 'com.mygdx.game.DesktopLauncher'
 }
 
+// Tâche pour lancer UNIQUEMENT le serveur web (sans fenêtre de jeu)
+tasks.register('runWebServer', JavaExec) {
+    group = 'application'
+    description = 'Lance uniquement le serveur web sur http://localhost:8080'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.mygdx.game.WebServer'
+}
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(17)
