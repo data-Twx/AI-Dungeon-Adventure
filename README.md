@@ -41,12 +41,10 @@ Ce projet est conçu pour être **accessible, social et créatif**, tout en expl
 
 ### Prérequis
 - **Java 17+** : Pour compiler et exécuter le projet.
-- **Python 3.10+** (optionnel) : Si tu utilises une API externe pour l'IA (ex. : Hugging Face, OpenAI).
-- **Android Studio** (pour la version Android).
 - **Librairies** :
   - `libGDX` : Pour le développement du jeu.
-  - `OkHttp` ou `Retrofit` : Pour les appels API si tu utilises une IA externe.
-  - `Gson` ou `Jackson` : Pour la gestion des données JSON.
+  - `OkHttp` : Pour les appels API à Mistral.
+  - `JSON` : Pour la gestion des données JSON.
   - `NanoHTTPD` : Pour le serveur web intégré (déjà inclus dans le projet).
 
 ---
@@ -60,24 +58,52 @@ cd AI-Dungeon-Adventure
 ---
 
 ### Configuration du projet (Windows 11)
-1. **Créer un fichier `local.properties`** dans le dossier racine :
-   ```properties
-   # Clé API pour l'IA (si applicable)
-   AI_API_KEY=ta_clef_api_ici
-   ```
-2. **Compiler le projet** :
-   ```bash
-   ./gradlew desktop:build
-   ```
+
+#### 1. Clé API Mistral
+Pour utiliser la génération d'histoire via l'API Mistral, vous devez définir une variable d'environnement :
+
+##### Sur Windows (PowerShell)
+```powershell
+$env:MISTRAL_API_KEY="votre_clef_api_mistral_ici"
+```
+
+##### Sur macOS/Linux (Terminal)
+```bash
+export MISTRAL_API_KEY="votre_clef_api_mistral_ici"
+```
+
+##### Dans IntelliJ IDEA
+1. Allez dans **Run** > **Edit Configurations**. 
+2. Sélectionnez votre configuration de lancement.
+3. Ajoutez une variable d'environnement :
+   - **Nom** : `MISTRAL_API_KEY`
+   - **Valeur** : `votre_clef_api_mistral_ici`
+
+##### Dans Eclipse
+1. Allez dans **Run** > **Run Configurations**. 
+2. Sélectionnez votre configuration.
+3. Dans l'onglet **Environment**, ajoutez une nouvelle variable :
+   - **Name** : `MISTRAL_API_KEY`
+   - **Value** : `votre_clef_api_mistral_ici`
+
+#### 2. Dépendances
+Ajoutez les dépendances suivantes dans votre `build.gradle` :
+
+```gradle
+dependencies {
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'org.json:json:20231013'
+}
+```
 
 ---
 
 ### Lancer le jeu (Windows 11)
-1. Ouvrez le projet dans **Android Studio**.
+1. Ouvrez le projet dans **Android Studio** ou votre IDE préféré.
 2. Sélectionnez le module **`desktop`** dans la configuration de lancement.
 3. Lancez l'application.
 4. Le **serveur web intégré** démarre automatiquement sur le port `8080`.
-5. Accédez à l'interface via un navigateur : **`http://localhost:8080`**.
+5. Accédez à l'interface via un navigateur : **`http://localhost:8080`** ou lancez directement le jeu.
 
 ---
 
@@ -102,18 +128,9 @@ curl -X POST "http://localhost:8080/generate?prompt=Une aventure dans un donjon 
 }
 ```
 
-#### Avec JavaScript (Fetch API)
-```javascript
-fetch('http://localhost:8080/generate?prompt=Écris une histoire courte.', {
-  method: 'POST'
-})
-.then(response => response.json())
-.then(data => console.log(data.story));
-```
-
 ---
 
-## 🛠️ Structure du projet (Windows 11)
+## 📂 Structure du projet (Windows 11)
 
 ```bash
 AI-Dungeon-Adventure/
@@ -122,63 +139,40 @@ AI-Dungeon-Adventure/
 │   └── build.gradle
 ├── core/                     # Code commun (moteur de jeu, logique)
 │   ├── src/
-│   └── build.gradle
+│   │   ├── com/mygdx/game/
+│   │   │   ├── MainGame.java
+│   │   │   ├── DialogScreen.java
+│   │   │   ├── MistralClient.java  # Nouveau : Gestion des appels à l'API Mistral
 ├── desktop/                  # Code spécifique à Windows 11 (serveur web intégré)
 │   ├── src/
 │   └── build.gradle
-├── backend/                  # Backend (si applicable)
-│   ├── src/
-│   └── pom.xml
 ├── assets/                   # Ressources (images, sons, polices)
-├── docs/                     # Documentation
-├── scripts/                  # Scripts utiles (ex. : génération de quêtes)
-├── README.md                 # Ce fichier
-└── .gitignore                # Fichiers à ignorer
+├── build.gradle              # Fichier de configuration Gradle
+└── README.md                 # Ce fichier
 ```
 
 ---
 
 ## 🤖 IA et Génération d'histoire
 
-### Options pour l'IA
-1. **Modèle local** :
-   - Utiliser un modèle léger comme **TinyLlama** ou **Mistral-7B** avec **Hugging Face Transformers**.
-   - Exemple de code pour charger un modèle :
-     ```python
-     from transformers import AutoModelForCausalLM, AutoTokenizer
+### Utilisation de l'API Mistral
+Le jeu utilise désormais **l'API Mistral** pour générer des histoires dynamiques. Voici comment ça fonctionne :
 
-     model_name = "TinyLlama/TinyLlama-1.1B"
-     tokenizer = AutoTokenizer.from_pretrained(model_name)
-     model = AutoModelForCausalLM.from_pretrained(model_name)
-     ```
+#### 1. **MistralClient.java**
+Ce fichier gère les appels à l'API Mistral. Il est intégré dans `DialogScreen.java` pour générer des histoires en temps réel.
 
-2. **API externe** :
-   - Utiliser des services comme **OpenAI**, **Hugging Face Inference API** ou **Replicate**.
-   - Exemple d'appel API :
-     ```java
-     OkHttpClient client = new OkHttpClient();
-     String json = "{\"prompt\": \"Écris une histoire courte sur un aventurier dans une forêt enchantée.\", \"max_tokens\": 100}";
-     Request request = new Request.Builder()
-         .url("https://api.openai.com/v1/completions")
-         .post(RequestBody.create(json, MediaType.get("application/json")))
-         .addHeader("Authorization", "Bearer " + System.getenv("AI_API_KEY"))
-         .build();
-     ```
+#### 2. **Exemple d'intégration**
+Dans `DialogScreen.java`, l'utilisateur saisit un choix ou une action, et l'API Mistral génère une suite cohérente à l'histoire.
 
 ---
 
-## 📂 Contribution
+## 🛠️ Structure des fichiers clés
 
-Les contributions sont les bienvenues ! Voici comment participer :
-
-1. **Fork le projet** et créez une branche pour votre contribution.
-2. **Ajoutez vos fonctionnalités** ou corrigez des bugs.
-3. **Soumettez une Pull Request** avec une description claire de vos changements.
-
-### Règles de contribution
-- Respectez le **code de conduite**.
-- Testez vos modifications avant de soumettre une PR.
-- Documentez vos changements dans le code et le `README.md` si nécessaire.
+| Fichier | Description |
+|---------|-------------|
+| **`MistralClient.java`** | Gère les appels à l'API Mistral pour générer des histoires. |
+| **`DialogScreen.java`** | Écran de dialogue principal où l'utilisateur interagit avec l'histoire générée par l'IA. |
+| **`MainGame.java`** | Classe principale qui initialise le jeu et affiche `DialogScreen`. |
 
 ---
 
@@ -193,7 +187,6 @@ Ce projet est sous licence **MIT**. Vous êtes libre de l'utiliser, le modifier 
 Si vous avez des questions ou des suggestions, n'hésitez pas à ouvrir une **issue** ou à me contacter directement !
 
 - **GitHub** : [@data-Twx](https://github.com/data-Twx)
-- **Email** : ton.email@example.com (à remplacer)
 
 ---
 
@@ -208,4 +201,4 @@ Si vous avez des questions ou des suggestions, n'hésitez pas à ouvrir une **is
 
 - **Serveur web intégré** : Le serveur est activé par défaut et accessible sur `http://localhost:8080`.
 - **Compatibilité** : Cette branche est optimisée pour **Windows 11** et utilise **libGDX** pour le rendu.
-- **Tests** : Vérifiez que le serveur répond correctement aux requêtes POST avant de fusionner avec `main`.
+- **Tests** : Vérifiez que le serveur répond correctement aux requêtes POST et que l'API Mistral fonctionne avec votre clé.
