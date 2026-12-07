@@ -32,20 +32,22 @@ Ce projet est conçu pour être **accessible, social et créatif**, tout en expl
 
 ### 📱 Plateformes
 - **Android** : Optimisé pour une expérience fluide sur mobile.
+- **Windows 11** : **Nouveau !** Version desktop avec serveur web intégré pour une expérience enrichie.
 - **Web** : Version accessible via navigateur pour une expérience multiplateforme.
 
 ---
 
-## 🚀 Installation et lancement
+## 🚀 Installation et lancement (Windows 11)
 
 ### Prérequis
 - **Java 17+** : Pour compiler et exécuter le projet.
-- **Python 3.10+** : Si tu utilises une API externe pour l'IA (ex. : Hugging Face, OpenAI).
-- **Android Studio** : Pour compiler et tester la version Android.
+- **Python 3.10+** (optionnel) : Si tu utilises une API externe pour l'IA (ex. : Hugging Face, OpenAI).
+- **Android Studio** (pour la version Android).
 - **Librairies** :
-  - `libGDX` ou `Unity` : Pour le développement du jeu.
+  - `libGDX` : Pour le développement du jeu.
   - `OkHttp` ou `Retrofit` : Pour les appels API si tu utilises une IA externe.
   - `Gson` ou `Jackson` : Pour la gestion des données JSON.
+  - `NanoHTTPD` : Pour le serveur web intégré (déjà inclus dans le projet).
 
 ---
 
@@ -57,33 +59,61 @@ cd AI-Dungeon-Adventure
 
 ---
 
-### Configuration du projet
+### Configuration du projet (Windows 11)
 1. **Créer un fichier `local.properties`** dans le dossier racine :
    ```properties
    # Clé API pour l'IA (si applicable)
    AI_API_KEY=ta_clef_api_ici
    ```
 2. **Compiler le projet** :
-   - Pour Android :
-     ```bash
-     ./gradlew build
-     ```
-   - Pour le backend (si applicable) :
-     ```bash
-     mvn clean install
-     ```
+   ```bash
+   ./gradlew desktop:build
+   ```
 
 ---
 
-### Lancer le jeu
-- **Sur Android** :
-  Ouvrez le projet dans **Android Studio** et lancez-le sur un émulateur ou un appareil physique.
-- **Sur le web** :
-  Compiler le projet avec **libGDX** ou **Unity** et déployez-le sur un serveur web.
+### Lancer le jeu (Windows 11)
+1. Ouvrez le projet dans **Android Studio**.
+2. Sélectionnez le module **`desktop`** dans la configuration de lancement.
+3. Lancez l'application.
+4. Le **serveur web intégré** démarre automatiquement sur le port `8080`.
+5. Accédez à l'interface via un navigateur : **`http://localhost:8080`**.
 
 ---
 
-## 🛠️ Structure du projet
+## 🌐 Serveur Web Intégré (Nouveauté Windows 11)
+
+Le serveur web intégré permet d'interagir avec le jeu via une API locale. Voici comment l'utiliser :
+
+### 📌 Fonctionnalités du serveur
+- **Interface basique** : Accédez à `http://localhost:8080` pour voir les instructions.
+- **API REST** : Envoyez des requêtes POST à `http://localhost:8080/generate?prompt=VOTRE_PROMPT` pour générer une histoire.
+- **Réponse JSON** : Recevez une histoire générée en temps réel.
+
+### 🔧 Exemple d'utilisation
+#### Avec `curl`
+```bash
+curl -X POST "http://localhost:8080/generate?prompt=Une aventure dans un donjon magique"
+```
+**Réponse attendue** :
+```json
+{
+  "story": "Il était une fois un héros courageux qui entra dans un donjon rempli de mystères..."
+}
+```
+
+#### Avec JavaScript (Fetch API)
+```javascript
+fetch('http://localhost:8080/generate?prompt=Écris une histoire courte.', {
+  method: 'POST'
+})
+.then(response => response.json())
+.then(data => console.log(data.story));
+```
+
+---
+
+## 🛠️ Structure du projet (Windows 11)
 
 ```bash
 AI-Dungeon-Adventure/
@@ -91,6 +121,9 @@ AI-Dungeon-Adventure/
 │   ├── src/
 │   └── build.gradle
 ├── core/                     # Code commun (moteur de jeu, logique)
+│   ├── src/
+│   └── build.gradle
+├── desktop/                  # Code spécifique à Windows 11 (serveur web intégré)
 │   ├── src/
 │   └── build.gradle
 ├── backend/                  # Backend (si applicable)
@@ -168,3 +201,11 @@ Si vous avez des questions ou des suggestions, n'hésitez pas à ouvrir une **is
 
 - Merci à tous les contributeurs qui aideront à faire grandir ce projet !
 - Inspiré par les jeux d'aventure textuels classiques et les avancées en IA générative.
+
+---
+
+## 📝 Notes spécifiques à la branche `windows11-port`
+
+- **Serveur web intégré** : Le serveur est activé par défaut et accessible sur `http://localhost:8080`.
+- **Compatibilité** : Cette branche est optimisée pour **Windows 11** et utilise **libGDX** pour le rendu.
+- **Tests** : Vérifiez que le serveur répond correctement aux requêtes POST avant de fusionner avec `main`.
