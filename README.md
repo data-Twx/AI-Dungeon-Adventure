@@ -1,40 +1,53 @@
 # AI Dungeon Adventure
 
-Jeu d'aventure textuel avec génération d'histoires par l'API Mistral. La branche `windows11-port` contient une application desktop libGDX et un petit serveur HTTP local.
+Jeu d'aventure textuel interactif propulsé par l'API **Mistral**, développé en Java avec **libGDX**.
 
-## Prérequis
+## 🎮 Lancer le jeu (Windows 11)
 
-- Windows 11 (ou un autre système prenant en charge LWJGL)
-- Java 17
-- Une clé API Mistral pour la génération d'histoires
-
-## Configuration et lancement
-
-Dans PowerShell, définissez la clé API puis lancez l'application desktop :
-
-```powershell
-$env:MISTRAL_API_KEY = "votre_clef_api_mistral"
-.\gradlew.bat :desktop:run
+```bash
+git clone --branch windows11-port https://github.com/data-Twx/AI-Dungeon-Adventure.git
+cd AI-Dungeon-Adventure
+$env:MISTRAL_API_KEY = "votre_cle_api_mistral"
+.\gradlew desktop:run
 ```
 
-Le wrapper Gradle télécharge automatiquement la version requise et les dépendances lors du premier lancement. L'application démarre le serveur HTTP sur le port `8080`.
+## 🌐 Lancer uniquement le serveur web (sans fenêtre de jeu)
 
-## Serveur HTTP
-
-- `GET http://localhost:8080/` affiche les instructions.
-- `POST http://localhost:8080/generate?prompt=Votre%20prompt` génère une histoire et renvoie un objet JSON contenant `story`.
-
-Exemple PowerShell :
-
-```powershell
-Invoke-RestMethod -Method Post -Uri "http://localhost:8080/generate?prompt=Une%20aventure%20dans%20un%20donjon"
+```bash
+$env:MISTRAL_API_KEY = "votre_cle_api_mistral"
+.\gradlew desktop:runWebServer
 ```
 
-## Build et tests
+Le serveur tourne sur **http://localhost:8080**.
 
-```powershell
-.\gradlew.bat test
-.\gradlew.bat :desktop:installDist
+### Endpoints de l'API
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| GET | `/` | Page d'accueil |
+| GET | `/health` | État du serveur + vérification de la clé API |
+| POST | `/generate?prompt=...` | Génère la suite de l'histoire (historique conservé) |
+| POST | `/reset` | Nouvelle partie (reset de l'historique) |
+
+### Exemple
+
+```bash
+curl -X POST "http://localhost:8080/generate?prompt=Je sors mon épée et avance dans le couloir sombre"
+curl -X POST "http://localhost:8080/reset"
 ```
 
-L'application desktop et le code commun se trouvent dans `desktop/` et `core/`. Cette branche ne contient pas de module Android.
+## ✨ Fonctionnalités
+
+- **Mode textuel graphique** (libGDX) : zone de narration, champ de saisie, bouton Soumettre
+- **Appels Mistral asynchrones** : l'interface ne freeze pas pendant la génération
+- **Historique de conversation** : le modèle garde le contexte de toute la partie
+- **Sauvegarde automatique** de la partie dans `save_story.txt` + bouton « Nouvelle partie »
+- **Serveur web intégré** NanoHTTPD avec API REST
+- Couche optionnelle (désactivée par défaut) : crédits Solidity / NFT Ethereum
+
+## 📁 Structure
+
+```
+core/src/com/mygdx/game/    → MainGame, DialogScreen, MistralClient
+desktop/src/com/mygdx/game/ → DesktopLauncher, WebServer
+```

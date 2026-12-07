@@ -9,8 +9,13 @@ import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 public class DialogScreen implements Screen {
+    private static final Path SAVE_FILE = Path.of("save_story.txt");
+
     private final Stage stage;
     private final Skin skin;
     private final MainGame game;
@@ -32,8 +37,12 @@ public class DialogScreen implements Screen {
         background.setFillParent(true);
         stage.addActor(background);
 
-        // Zone de texte pour l'histoire
-        this.storyTextArea = new TextArea("Bienvenue dans AI Dungeon Adventure !\nDécrivez votre héros ou la scène de départ...", skin);
+        // Zone de texte pour l'histoire (reprend la sauvegarde si elle existe)
+        String initialText = loadSave();
+        if (initialText == null) {
+            initialText = "Bienvenue dans AI Dungeon Adventure !\nDécrivez votre héros ou la scène de départ...";
+        }
+        this.storyTextArea = new TextArea(initialText, skin);
         storyTextArea.setDisabled(true);
         storyTextArea.setPrefRows(15);
 
@@ -50,14 +59,27 @@ public class DialogScreen implements Screen {
             }
         });
 
+        // Bouton nouvelle partie
+        TextButton resetButton = new TextButton("Nouvelle partie", skin);
+        resetButton.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                if (generating) return;
+                mistralClient.resetHistory();
+                storyTextArea.setText("Nouvelle partie ! Décrivez votre héros ou la scène de départ...");
+                saveStory();
+            }
+        });
+
         // Mise en page
         Table table = new Table();
         table.setFillParent(true);
         table.center();
-        table.add(new Label("Histoire Interactive", skin, "title")).colspan(2).padBottom(20).row();
-        table.add(new ScrollPane(storyTextArea)).width(600).height(300).colspan(2).padBottom(20).row();
+        table.add(new Label("Histoire Interactive", skin, "title")).colspan(3).padBottom(20).row();
+        table.add(new ScrollPane(storyTextArea)).width(600).height(300).colspan(3).padBottom(20).row();
         table.add(userInputField).width(400).padRight(10);
-        table.add(submitButton);
+        table.add(submitButton).padRight(10);
+        table.add(resetButton);
 
         stage.addActor(table);
         Gdx.input.setInputProcessor(stage);
@@ -79,16 +101,14 @@ public class DialogScreen implements Screen {
             try {
                 String generated = mistralClient.generateStory(input, 300);
                 Gdx.app.postRunnable(() -> {
-                    // Retire le message "réfléchit"
-                    String text = storyTextArea.getText().replace("\n[Le maître du donjon réfléchit...]\n", "");
-                    storyTextArea.setText(text);
+                    replaceThinking();
                     storyTextArea.appendText("\n" + generated + "\n");
                     setGenerating(false);
+                    saveStory();
                 });
             } catch (Exception e) {
                 Gdx.app.postRunnable(() -> {
-                    String text = storyTextArea.getText().replace("\n[Le maître du donjon réfléchit...]\n", "");
-                    storyTextArea.setText(text);
+                    replaceThinking();
                     storyTextArea.appendText("\n[Erreur : impossible de générer l'histoire. Vérifiez MISTRAL_API_KEY.]\n");
                     setGenerating(false);
                 });
@@ -97,10 +117,34 @@ public class DialogScreen implements Screen {
         }).start();
     }
 
+    private void replaceThinking() {
+        String text = storyTextArea.getText().replace("\n[Le maître du donjon réfléchit...]\n", "");
+        storyTextArea.setText(text);
+    }
+
     private void setGenerating(boolean on) {
         this.generating = on;
         submitButton.setDisabled(on);
         userInputField.setDisabled(on);
+    }
+
+    private void saveStory() {
+        try {
+            Files.writeString(SAVE_FILE, storyTextArea.getText());
+        } catch (IOException e) {
+            Gdx.app.error("DialogScreen", "Impossible de sauvegarder la partie", e);
+        }
+    }
+
+    private String loadSave() {
+        try {
+            if (Files.exists(SAVE_FILE)) {
+                return Files.readString(SAVE_FILE);
+            }
+        } catch (IOException e) {
+            Gdx.app.error("DialogScreen", "Impossible de charger la sauvegarde", e);
+        }
+        return null;
     }
 
     @Override
