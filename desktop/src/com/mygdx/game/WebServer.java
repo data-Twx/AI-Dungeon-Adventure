@@ -1,10 +1,13 @@
 package com.mygdx.game;
 
 import fi.iki.elonen.NanoHTTPD;
+import org.json.JSONObject;
 import java.io.IOException;
+import java.util.Map;
 
 public class WebServer extends NanoHTTPD {
     private static final int PORT = 8080;
+    private MistralClient mistralClient;
 
     public WebServer() {
         super(PORT);
@@ -21,7 +24,7 @@ public class WebServer extends NanoHTTPD {
     }
 
     /**
-     * Permet de lancer UNIQUEMENT le serveur web, sans ouvrir la fenêtre du jeu :
+     * Lance UNIQUEMENT le serveur web, sans ouvrir la fenêtre du jeu :
      * gradlew desktop:runWebServer
      */
     public static void main(String[] args) {
@@ -34,46 +37,67 @@ public class WebServer extends NanoHTTPD {
         }
     }
 
+    private MistralClient getClient() {
+        if (mistralClient == null) {
+            mistralClient = new MistralClient();
+        }
+        return mistralClient;
+    }
+
     @Override
     public Response serve(IHTTPSession session) {
         String path = session.getUri();
+        Map<String, String> params = session.getParms();
 
-        if (path.equals("/") && session.getMethod() == Method.GET) {
-            return newFixedLengthResponse(
-                "<html><body>" +
-                "<h1>AI Dungeon Adventure - Serveur Web</h1>" +
-                "<p>Utilisez l'API pour générer des histoires :</p>" +
-                "<pre>POST /generate?prompt=VOTRE_PROMPT</pre>" +
-                "</body></html>"
-            );
-        } else if (path.equals("/generate") && session.getMethod() == Method.POST) {
-            String prompt = session.getParms().get("prompt");
-            if (prompt == null || prompt.isEmpty()) {
-                return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Paramètre 'prompt' manquant.");
+        try {
+            if (path.equals("/") && session.getMethod() == Method.GET) {
+                return html("<h1>AI Dungeon Adventure - Serveur Web</h1>"
+                        + "<p>Endpoints disponibles :</p><ul>"
+                        + "<li><code>GET /health</code> : état du serveur</li>"
+                        + "<li><code>POST /generate?prompt=...</code> : génère la suite de l'histoire</li>"
+                        + "<li><code>POST /reset</code> : nouvelle partie (reset l'historique)</li>"
+                        + "</ul>");
             }
 
-            try {
-                MistralClient client = new MistralClient();
-                String story = client.generateStory(prompt, 200);
-                return newFixedLengthResponse(
-                    "{\"story\": \"" + escapeJson(story) + "\"}"
-                );
-            } catch (IOException e) {
-                return newFixedLengthResponse(
-                    Response.Status.INTERNAL_ERROR,
-                    "application/json",
-                    "{\"error\": \"" + escapeJson(e.getMessage()) + "\"}"
-                );
+            if (path.equals("/health") && session.getMethod() == Method.GET) {
+                boolean keyOk = System.getenv("MISTRAL_API_KEY") != null;
+                return json(new JSONObject().put("status", "ok").put("mistralKeyConfigured", keyOk).toString());
             }
+
+            if (path.equals("/reset") && session.getMethod() == Method.POST) {
+                if (mistralClient != null) mistralClient.resetHistory();
+                return json(new JSONObject().put("status", "history reset").toString());
+            }
+
+            if (path.equals("/generate")) {
+                if (session.getMethod() != Method.POST) {
+                    return newFixedLengthResponse(Response.Status.METHOD_NOT_ALLOWED, "text/plain", "Utilisez POST.");
+                }
+                String prompt = params.get("prompt");
+                if (prompt == null || prompt.isBlank()) {
+                    return newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json",
+                            new JSONObject().put("error", "Paramètre 'prompt' manquant.").toString());
+                }
+                String story = getClient().generateStory(prompt, 300);
+                return json(new JSONObject().put("story", story).toString());
+            }
+
+            return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Page non trouvée.");
+        } catch (IllegalStateException e) {
+            return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "application/json",
+                    new JSONObject().put("error", e.getMessage()).toString());
+        } catch (IOException e) {
+            return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "application/json",
+                    new JSONObject().put("error", "Erreur API Mistral : " + e.getMessage()).toString());
         }
-
-        return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Page non trouvée.");
     }
 
-    private String escapeJson(String input) {
-        return input.replace("\\", "\\\\")
-                   .replace("\"", "\\\"")
-                   .replace("\n", "\\n")
-                   .replace("\r", "\\r");
+    private Response html(String body) {
+        return newFixedLengthResponse(Response.Status.OK, "text/html",
+                "<html><body style='font-family:sans-serif;max-width:600px;margin:40px auto'>" + body + "</body></html>");
+    }
+
+    private Response json(String body) {
+        return newFixedLengthResponse(Response.Status.OK, "application/json", body);
     }
 }

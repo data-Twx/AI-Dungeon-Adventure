@@ -9,7 +9,6 @@ import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
-import java.io.IOException;
 
 public class DialogScreen implements Screen {
     private final Stage stage;
@@ -17,7 +16,9 @@ public class DialogScreen implements Screen {
     private final MainGame game;
     private final TextArea storyTextArea;
     private final TextField userInputField;
+    private final TextButton submitButton;
     private final MistralClient mistralClient;
+    private boolean generating = false;
 
     public DialogScreen(MainGame game) {
         this.game = game;
@@ -32,7 +33,7 @@ public class DialogScreen implements Screen {
         stage.addActor(background);
 
         // Zone de texte pour l'histoire
-        this.storyTextArea = new TextArea("", skin);
+        this.storyTextArea = new TextArea("Bienvenue dans AI Dungeon Adventure !\nDécrivez votre héros ou la scène de départ...", skin);
         storyTextArea.setDisabled(true);
         storyTextArea.setPrefRows(15);
 
@@ -41,7 +42,7 @@ public class DialogScreen implements Screen {
         userInputField.setMessageText("Entrez votre choix ou une action...");
 
         // Bouton pour soumettre l'entrée
-        TextButton submitButton = new TextButton("Soumettre", skin);
+        this.submitButton = new TextButton("Soumettre", skin);
         submitButton.addListener(new ChangeListener() {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
@@ -63,25 +64,43 @@ public class DialogScreen implements Screen {
     }
 
     private void handleUserInput() {
+        if (generating) return; // Évite les doubles clics pendant la génération
         String userInput = userInputField.getText().trim();
-        if (userInput.isEmpty()) {
-            return;
-        }
+        if (userInput.isEmpty()) return;
 
-        // Ajoute l'entrée utilisateur à l'histoire
         storyTextArea.appendText("\n\n> " + userInput + "\n");
-
-        // Génère une réponse via l'API Mistral
-        try {
-            String prompt = "L'utilisateur a fait le choix suivant dans une histoire interactive : \"" + userInput + "\". Continue l'histoire en gardant un style cohérent et en proposant des choix possibles à la fin. Histoire actuelle : " + storyTextArea.getText();
-            String generatedText = mistralClient.generateStory(prompt, 150);
-            storyTextArea.appendText("\n\n" + generatedText);
-        } catch (IOException e) {
-            storyTextArea.appendText("\n\n[Erreur : Impossible de générer l'histoire. Veuillez réessayer.]");
-            Gdx.app.error("DialogScreen", "Erreur Mistral API", e);
-        }
-
         userInputField.setText("");
+        setGenerating(true);
+        storyTextArea.appendText("\n[Le maître du donjon réfléchit...]\n");
+
+        // Appel API en arrière-plan pour ne pas bloquer l'interface
+        final String input = userInput;
+        new Thread(() -> {
+            try {
+                String generated = mistralClient.generateStory(input, 300);
+                Gdx.app.postRunnable(() -> {
+                    // Retire le message "réfléchit"
+                    String text = storyTextArea.getText().replace("\n[Le maître du donjon réfléchit...]\n", "");
+                    storyTextArea.setText(text);
+                    storyTextArea.appendText("\n" + generated + "\n");
+                    setGenerating(false);
+                });
+            } catch (Exception e) {
+                Gdx.app.postRunnable(() -> {
+                    String text = storyTextArea.getText().replace("\n[Le maître du donjon réfléchit...]\n", "");
+                    storyTextArea.setText(text);
+                    storyTextArea.appendText("\n[Erreur : impossible de générer l'histoire. Vérifiez MISTRAL_API_KEY.]\n");
+                    setGenerating(false);
+                });
+                Gdx.app.error("DialogScreen", "Erreur Mistral API", e);
+            }
+        }).start();
+    }
+
+    private void setGenerating(boolean on) {
+        this.generating = on;
+        submitButton.setDisabled(on);
+        userInputField.setDisabled(on);
     }
 
     @Override
@@ -102,16 +121,13 @@ public class DialogScreen implements Screen {
     }
 
     @Override
-    public void hide() {
-    }
+    public void hide() {}
 
     @Override
-    public void pause() {
-    }
+    public void pause() {}
 
     @Override
-    public void resume() {
-    }
+    public void resume() {}
 
     @Override
     public void dispose() {
