@@ -1,0 +1,11 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'AI-Dungeon-Adventure'
+include 'core'
+include 'desktop'
+include 'android'
