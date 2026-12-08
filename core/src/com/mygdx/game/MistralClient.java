@@ -126,6 +126,9 @@ public class MistralClient {
 
         try (Response response = client.newCall(request).execute()) {
             String responseBody = response.body() != null ? response.body().string() : "";
+            System.out.println("[MistralClient] Réponse brute Ollama (" + response.code() + ", "
+                    + responseBody.length() + " caractères) : "
+                    + responseBody.substring(0, Math.min(300, responseBody.length())));
             if (!response.isSuccessful()) {
                 throw new IOException("Erreur Ollama (" + OLLAMA_URL + ") : " + response.code() + " - " + responseBody);
             }
@@ -135,7 +138,9 @@ public class MistralClient {
                         " (modèle demandé : '" + model + "' — liste des modèles : `ollama list`, " +
                         "ou définissez OLLAMA_MODEL)");
             }
-            return json.getJSONObject("message").getString("content");
+            String content = json.getJSONObject("message").getString("content");
+            System.out.println("[MistralClient] content extrait : " + content.length() + " caractères.");
+            return content;
         }
     }
 
