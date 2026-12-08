@@ -53,17 +53,18 @@ public class DialogScreen implements Screen {
         }
         this.storyTextArea = new TextArea(initialText, skin);
         storyTextArea.setDisabled(true);
-        storyTextArea.setPrefRows(18);
+        // NE PAS appeler setPrefRows() ici : une hauteur préférée fixe empêche
+        // le ScrollPane de détecter que le contenu dépasse la zone visible.
+        // Sans prefRows, la hauteur préférée du TextArea suit le texte réel.
         storyTextArea.setCursorPosition(initialText.length());
-        // CRUCIAL : le TextArea ne capte plus la souris/molette,
-        // les événements de scroll passent directement au ScrollPane parent.
+        // Le TextArea ne capte plus la souris/molette : les événements de scroll
+        // passent directement au ScrollPane parent.
         storyTextArea.setTouchable(Touchable.disabled);
 
         this.storyScrollPane = new ScrollPane(storyTextArea, skin);
-        // Flick scroll activé : molette + glisser-déposer fonctionnent librement
         storyScrollPane.setFlickScroll(true);
-        storyScrollPane.setFadeScrollBars(false);          // barre toujours visible
-        storyScrollPane.setScrollingDisabled(false, false); // jamais bloqué
+        storyScrollPane.setFadeScrollBars(false);
+        storyScrollPane.setScrollingDisabled(false, false);
         storyScrollPane.setOverscroll(false, false);
 
         this.userInputField = new TextField("", skin);
@@ -171,8 +172,6 @@ public class DialogScreen implements Screen {
         scrollPaneStyle.vScroll = skin.newDrawable("white", new Color(0.20f, 0.20f, 0.26f, 1f));
         skin.add("default", scrollPaneStyle);
 
-        // ListStyle : constructeur à 4 args (font, fontColor, selectedFontColor, selection),
-        // le fond se définit via le champ 'background'.
         com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle listStyle =
                 new com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle(font, Color.WHITE, Color.WHITE, listSel);
         listStyle.background = listBg;
