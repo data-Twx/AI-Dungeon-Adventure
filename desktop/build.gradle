@@ -8,8 +8,8 @@ sourceSets {
             srcDirs = ['src']
         }
         resources {
-            // Inclut les assets du module core dans le classpath desktop
-            srcDirs = ["../core/assets"]
+            // Inclut les assets des modules core et du répertoire racine dans le classpath desktop
+            srcDirs = ["../core/assets", "../assets"]
         }
     }
 }
