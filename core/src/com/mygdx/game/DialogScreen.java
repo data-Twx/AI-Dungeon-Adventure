@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class DialogScreen implements Screen {
@@ -55,7 +56,6 @@ public class DialogScreen implements Screen {
         storyTextArea.setDisabled(true);
         // NE PAS appeler setPrefRows() ici : une hauteur préférée fixe empêche
         // le ScrollPane de détecter que le contenu dépasse la zone visible.
-        // Sans prefRows, la hauteur préférée du TextArea suit le texte réel.
         storyTextArea.setCursorPosition(initialText.length());
         // Le TextArea ne capte plus la souris/molette : les événements de scroll
         // passent directement au ScrollPane parent.
@@ -112,6 +112,8 @@ public class DialogScreen implements Screen {
         inventoryList.setItems(toArray(inventory));
         ScrollPane inventoryScroll = new ScrollPane(inventoryList, skin);
         inventoryScroll.setFadeScrollBars(false);
+        // Désactive le scroll horizontal dans l'inventaire
+        inventoryScroll.setScrollingDisabled(true, false);
 
         Table table = new Table();
         table.setFillParent(true);
@@ -129,6 +131,36 @@ public class DialogScreen implements Screen {
 
         stage.addActor(table);
         Gdx.input.setInputProcessor(stage);
+        
+        // Initialisation de l'inventaire avec l'arme/class par défaut
+        updateDefaultInventory();
+    }
+
+    /**
+     * Met à jour l'inventaire avec l'arme/class par défaut du héros.
+     */
+    private void updateDefaultInventory() {
+        inventory.clear();
+        String heroClass = game.getHeroClass();
+        if (heroClass != null) {
+            switch (heroClass.toLowerCase()) {
+                case "guerrier":
+                    inventory.add("Épée du guerrier");
+                    break;
+                case "sorcier":
+                    inventory.add("Sceptre du sorcier");
+                    break;
+                case "druide":
+                    inventory.add("Bâton du druide");
+                    break;
+                case "nain":
+                    inventory.add("Hache du nain");
+                    break;
+                default:
+                    inventory.add("Arme par défaut");
+            }
+        }
+        inventoryList.setItems(toArray(inventory));
     }
 
     private static String[] toArray(List<String> list) {
@@ -190,22 +222,30 @@ public class DialogScreen implements Screen {
         storyScrollPane.setScrollY(storyScrollPane.getMaxY());
     }
 
-    /** Extrait la ligne INVENTAIRE: de la réponse du MJ et met à jour le panneau. */
+    /**
+     * Extrait la ligne INVENTAIRE: de la réponse du MJ et met à jour le panneau.
+     * On n'ajoute que l'arme/class par défaut, et on prépare l'ajout futur d'artefacts.
+     */
     private String extractInventory(String generated) {
         String marker = "INVENTAIRE:";
         int idx = generated.toUpperCase().lastIndexOf(marker);
         if (idx < 0) return generated;
+
         String invLine = generated.substring(idx + marker.length()).trim();
         int endNl = invLine.indexOf('\n');
         if (endNl >= 0) invLine = invLine.substring(0, endNl).trim();
-        if (!invLine.isEmpty() && !invLine.equalsIgnoreCase("inchangé")) {
-            inventory.clear();
-            for (String item : invLine.split("[,;]")) {
-                String t = item.trim();
-                if (!t.isEmpty()) inventory.add(t);
-            }
-            inventoryList.setItems(toArray(inventory));
-        }
+
+        // 👇 On ignore les objets aléatoires pour l'instant
+        // inventory.clear();
+        // for (String item : invLine.split("[,;]")) {
+        //     String t = item.trim();
+        //     if (!t.isEmpty()) inventory.add(t);
+        // }
+        
+        // 👇 On garde uniquement l'arme/class par défaut
+        updateDefaultInventory();
+
+        inventoryList.setItems(toArray(inventory));
         return generated.substring(0, idx).trim();
     }
 
@@ -284,8 +324,6 @@ public class DialogScreen implements Screen {
         Gdx.gl.glClearColor(BACKGROUND_COLOR.r, BACKGROUND_COLOR.g, BACKGROUND_COLOR.b, BACKGROUND_COLOR.a);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         stage.act(delta);
-        // Scroll auto vers le bas UNIQUEMENT après une nouvelle réponse :
-        // le joueur peut remonter librement avec la molette à tout moment.
         if (scrollToEnd) {
             scrollToEnd = false;
             applyScrollToBottom();
