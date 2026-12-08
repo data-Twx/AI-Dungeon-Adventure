@@ -10,11 +10,14 @@ import okhttp3.Response;
 
 import java.io.IOException;
 import java.util.Base64;
+import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 
 /**
  * Génère des images dynamiques via l'API Google Imagen (Gemini API).
- * La clé est lue dans la variable d'environnement GEMINI_API_KEY.
+ * La clé est lue dans le fichier api.cfg (propriété GEMINI_API_KEY),
+ * à la racine du répertoire de travail. Fallback sur la variable
+ * d'environnement GEMINI_API_KEY si api.cfg est absent.
  *
  * Endpoint utilisé : models/imagen-3.0-generate-002:predict
  * (l'API generateContent de Gemini ne génère pas d'images, Imagen oui).
@@ -34,9 +37,25 @@ public class GeminiImageGenerator {
     }
 
     private static String getApiKey() {
+        // 1) Fichier api.cfg à la racine du répertoire de travail
+        FileHandle cfg = Gdx.files.local("api.cfg");
+        if (cfg.exists()) {
+            try {
+                Properties props = new Properties();
+                props.load(cfg.read());
+                String key = props.getProperty("GEMINI_API_KEY");
+                if (key != null && !key.isBlank() && !key.contains("ta_cle")) {
+                    return key.trim();
+                }
+            } catch (IOException e) {
+                Gdx.app.error("GeminiImageGenerator", "Impossible de lire api.cfg", e);
+            }
+        }
+        // 2) Fallback : variable d'environnement
         String key = System.getenv("GEMINI_API_KEY");
         if (key == null || key.isBlank()) {
-            Gdx.app.error("GeminiImageGenerator", "Variable d'environnement GEMINI_API_KEY non définie !");
+            Gdx.app.error("GeminiImageGenerator",
+                    "Clé API introuvable : créez un fichier api.cfg avec GEMINI_API_KEY=... (voir api.cfg.example)");
         }
         return key;
     }
@@ -55,7 +74,7 @@ public class GeminiImageGenerator {
         }
 
         // Échappement des caractères spéciaux du prompt pour le JSON
-        String safePrompt = prompt.replace("\\", "\\\\").replace("\"", "\\\"");
+        String safePrompt = prompt.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ");
         String jsonBody = "{"
                 + "\"instances\":[{\"prompt\":\"" + safePrompt + "\"}],"
                 + "\"parameters\":{\"sampleCount\":1,\"aspectRatio\":\"16:9\"}"
