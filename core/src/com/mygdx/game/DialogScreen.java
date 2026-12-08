@@ -1,6 +1,7 @@
 package com.mygdx.game;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
@@ -8,6 +9,8 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
@@ -16,10 +19,11 @@ import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 public class DialogScreen implements Screen {
     private static final Path SAVE_FILE = Path.of("save_story.txt");
-    // Fond uni sombre (aucune image externe nécessaire pour l'instant)
     private static final Color BACKGROUND_COLOR = new Color(0.08f, 0.08f, 0.12f, 1f);
 
     private final Stage stage;
@@ -31,35 +35,33 @@ public class DialogScreen implements Screen {
     private final TextButton submitButton;
     private final Label backendLabel;
     private final MistralClient mistralClient;
+    private final com.badlogic.gdx.scenes.scene2d.ui.List<String> inventoryList;
+    private final ArrayList<String> inventory = new ArrayList<>();
     private boolean generating = false;
-    // Flag : le scroll vers le bas sera appliqué dans render(), après stage.act()
     private boolean scrollToEnd = false;
 
     public DialogScreen(MainGame game) {
         this.game = game;
         this.stage = new Stage(new ScreenViewport());
-        // Skin construit 100% en code : plus de dépendance aux fichiers skins/uiskin.*
         this.skin = buildSkin();
         this.mistralClient = new MistralClient();
 
-        // Zone de texte pour l'histoire (reprend la sauvegarde si elle existe)
         String initialText = loadSave();
         if (initialText == null) {
             initialText = "Bienvenue dans AI Dungeon Adventure !\nDécrivez votre héros ou la scène de départ...";
         }
         this.storyTextArea = new TextArea(initialText, skin);
         storyTextArea.setDisabled(true);
-        storyTextArea.setPrefRows(15);
+        storyTextArea.setPrefRows(18);
+        storyTextArea.setCursorPosition(initialText.length());
 
         this.storyScrollPane = new ScrollPane(storyTextArea);
-        // Le contenu dépasse toujours en hauteur : scroll vertical actif
         storyScrollPane.setForceScroll(false, true);
+        storyScrollPane.setFadeScrollBars(false);
 
-        // Champ de texte pour l'entrée utilisateur
         this.userInputField = new TextField("", skin);
-        userInputField.setMessageText("Entrez votre choix ou une action...");
+        userInputField.setMessageText("Entrez votre choix ou une action... (Entrée pour envoyer)");
 
-        // Bouton pour soumettre l'entrée
         this.submitButton = new TextButton("Soumettre", skin);
         submitButton.addListener(new ChangeListener() {
             @Override
@@ -68,7 +70,6 @@ public class DialogScreen implements Screen {
             }
         });
 
-        // Bouton nouvelle partie
         TextButton resetButton = new TextButton("Nouvelle partie", skin);
         resetButton.addListener(new ChangeListener() {
             @Override
@@ -76,46 +77,65 @@ public class DialogScreen implements Screen {
                 if (generating) return;
                 mistralClient.resetHistory();
                 storyTextArea.setText("Nouvelle partie ! Décrivez votre héros ou la scène de départ...");
+                inventory.clear();
+                inventoryList.setItems(toArray(inventory));
                 saveStory();
-                scrollToBottom();
+                requestScrollToBottom();
             }
         });
 
-        // Label indiquant le backend IA réellement utilisé (évite toute confusion Ollama/Mistral)
+        // Entrée = soumettre
+        stage.addListener(new InputListener() {
+            @Override
+            public boolean keyDown(InputEvent event, int keycode) {
+                if (keycode == Input.Keys.ENTER || keycode == Input.Keys.NUMPAD_ENTER) {
+                    handleUserInput();
+                    return true;
+                }
+                return false;
+            }
+        });
+
         this.backendLabel = new Label(mistralClient.getBackendLabel(), skin);
         backendLabel.setColor(new Color(0.55f, 0.85f, 0.55f, 1f));
 
-        // Mise en page
+        // Panneau d'inventaire
+        this.inventoryList = new com.badlogic.gdx.scenes.scene2d.ui.List<>(skin);
+        inventoryList.setItems(toArray(inventory));
+        ScrollPane inventoryScroll = new ScrollPane(inventoryList);
+        inventoryScroll.setFadeScrollBars(false);
+
         Table table = new Table();
         table.setFillParent(true);
         table.center();
-        table.add(new Label("Histoire Interactive", skin, "title")).colspan(3).padBottom(10).row();
-        table.add(backendLabel).colspan(3).padBottom(15).row();
-        table.add(storyScrollPane).width(600).height(300).colspan(3).padBottom(20).row();
-        table.add(userInputField).width(400).padRight(10);
+        table.add(new Label("Histoire Interactive", skin, "title")).colspan(4).padBottom(10).row();
+        table.add(backendLabel).colspan(4).padBottom(15).row();
+        // Menu contextuel agrandi : histoire à gauche, inventaire à droite
+        table.add(storyScrollPane).width(720).height(420).padRight(15).padBottom(20);
+        Table side = new Table();
+        side.add(new Label("🎒 Inventaire", skin)).padBottom(8).row();
+        side.add(inventoryScroll).width(190).height(420);
+        table.add(side).colspan(3).padBottom(20).row();
+        table.add(userInputField).width(500).padRight(10);
         table.add(submitButton).padRight(10);
-        table.add(resetButton);
+        table.add(resetButton).colspan(2);
 
         stage.addActor(table);
         Gdx.input.setInputProcessor(stage);
     }
 
-    /**
-     * Construit le Skin entièrement en code (texture blanche 1x1 teintable + police par défaut
-     * embarquée dans libGDX). Aucun fichier asset requis : uiskin.json / uiskin.atlas /
-     * uiskin.png / default.fnt ne sont plus chargés.
-     */
+    private static String[] toArray(List<String> list) {
+        return list.toArray(new String[0]);
+    }
+
     private static Skin buildSkin() {
         Skin skin = new Skin();
-
-        // Texture blanche 1x1, teintable à volonté pour tous les fonds
         Pixmap pixmap = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         pixmap.setColor(Color.WHITE);
         pixmap.fill();
         skin.add("white", new Texture(pixmap));
         pixmap.dispose();
 
-        // Police par défaut fournie par libGDX (arial-15 embarqué dans le jar gdx)
         BitmapFont font = new BitmapFont();
         skin.add("default-font", font);
 
@@ -124,39 +144,33 @@ public class DialogScreen implements Screen {
         Drawable fieldBg = skin.newDrawable("white", new Color(0.13f, 0.13f, 0.18f, 1f));
         Drawable cursor = skin.newDrawable("white", Color.WHITE);
         Drawable selection = skin.newDrawable("white", new Color(0.30f, 0.50f, 0.85f, 0.6f));
+        Drawable listBg = skin.newDrawable("white", new Color(0.10f, 0.10f, 0.14f, 0.9f));
+        Drawable listSel = skin.newDrawable("white", new Color(0.25f, 0.35f, 0.55f, 0.8f));
 
-        // Labels
         skin.add("default", new Label.LabelStyle(font, Color.WHITE));
         skin.add("title", new Label.LabelStyle(font, new Color(0.95f, 0.85f, 0.45f, 1f)));
 
-        // Boutons texte
         TextButton.TextButtonStyle textButtonStyle = new TextButton.TextButtonStyle(buttonUp, buttonDown, buttonUp, font);
         textButtonStyle.fontColor = Color.WHITE;
         skin.add("default", textButtonStyle);
 
-        // Champ de saisie — TextArea réutilise ce même style (TextField.TextFieldStyle),
-        // il n'existe pas de classe TextArea.TextAreaStyle dans libGDX.
         TextField.TextFieldStyle textFieldStyle = new TextField.TextFieldStyle(font, Color.WHITE, cursor, selection, fieldBg);
         skin.add("default", textFieldStyle);
 
-        // ScrollPane
         ScrollPane.ScrollPaneStyle scrollPaneStyle = new ScrollPane.ScrollPaneStyle();
         scrollPaneStyle.background = skin.newDrawable("white", new Color(0.10f, 0.10f, 0.14f, 0.9f));
         skin.add("default", scrollPaneStyle);
 
+        com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle listStyle = new com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle(font, Color.WHITE, Color.WHITE, listSel, listBg);
+        skin.add("default", listStyle);
+
         return skin;
     }
 
-    /**
-     * Demande le défilement vers le bas. Le scroll effectif est réalisé dans render()
-     * (après stage.act) : c'est le seul endroit où le layout du ScrollPane est à jour,
-     * ce qui garantit que toute la réponse du MJ est visible.
-     */
-    private void scrollToBottom() {
-        scrollToEnd = true;
+    private void requestScrollToBottom() {
+        this.scrollToEnd = true;
     }
 
-    /** Applique réellement le scroll vers le bas, appelé depuis render(). */
     private void applyScrollToBottom() {
         storyTextArea.setCursorPosition(storyTextArea.getText().length());
         storyScrollPane.validate();
@@ -164,8 +178,28 @@ public class DialogScreen implements Screen {
         storyScrollPane.setScrollY(storyScrollPane.getMaxY());
     }
 
+    /** Extrait la ligne INVENTAIRE: de la réponse du MJ et met à jour le panneau. */
+    private String extractInventory(String generated) {
+        String marker = "INVENTAIRE:";
+        int idx = generated.toUpperCase().lastIndexOf(marker);
+        if (idx < 0) return generated;
+        String invLine = generated.substring(idx + marker.length()).trim();
+        int endNl = invLine.indexOf('\n');
+        if (endNl >= 0) invLine = invLine.substring(0, endNl).trim();
+        if (!invLine.isEmpty() && !invLine.equalsIgnoreCase("inchangé")) {
+            inventory.clear();
+            for (String item : invLine.split("[,;]")) {
+                String t = item.trim();
+                if (!t.isEmpty()) inventory.add(t);
+            }
+            inventoryList.setItems(toArray(inventory));
+        }
+        // Retire la ligne INVENTAIRE: de l'histoire affichée
+        return generated.substring(0, idx).trim();
+    }
+
     private void handleUserInput() {
-        if (generating) return; // Évite les doubles clics pendant la génération
+        if (generating) return;
         String userInput = userInputField.getText().trim();
         if (userInput.isEmpty()) return;
 
@@ -173,35 +207,33 @@ public class DialogScreen implements Screen {
         userInputField.setText("");
         setGenerating(true);
         storyTextArea.appendText("\n[Le maître du donjon réfléchit...]\n");
-        scrollToBottom();
-        saveStory(); // Sauvegarde déjà la saisie du joueur
+        requestScrollToBottom();
+        saveStory();
 
-        // Appel IA en arrière-plan pour ne pas bloquer l'interface
         final String input = userInput;
         new Thread(() -> {
             try {
-                String generated = mistralClient.generateStory(input, 300);
-                Gdx.app.log("DialogScreen", "Réponse Ollama reçue : " + generated.length() + " caractères. Aperçu : "
-                        + generated.substring(0, Math.min(120, generated.length())).replace("\n", " "));
+                String generated = mistralClient.generateStory(input, 400);
+                Gdx.app.log("DialogScreen", "Réponse reçue : " + generated.length() + " caractères.");
                 Gdx.app.postRunnable(() -> {
                     replaceThinking();
-                    storyTextArea.appendText("\n" + generated + "\n");
-                    scrollToBottom();
+                    String storyPart = extractInventory(generated);
+                    storyTextArea.appendText("\n" + storyPart + "\n");
+                    requestScrollToBottom();
                     setGenerating(false);
                     saveStory();
                     Gdx.app.log("DialogScreen", "Réponse ajoutée à l'UI et sauvegardée.");
                 });
             } catch (Exception e) {
                 String msg = e.getMessage() != null ? e.getMessage() : e.toString();
-                // Tronque le message d'erreur pour qu'il reste lisible dans la zone de texte
                 if (msg.length() > 400) msg = msg.substring(0, 400) + "...";
                 final String errorMsg = msg;
                 Gdx.app.postRunnable(() -> {
                     replaceThinking();
                     storyTextArea.appendText("\n[Erreur IA : " + errorMsg + "]\n");
-                    scrollToBottom();
+                    requestScrollToBottom();
                     setGenerating(false);
-                    saveStory(); // Sauvegarde aussi le chemin d'erreur
+                    saveStory();
                 });
                 Gdx.app.error("DialogScreen", "Erreur API IA", e);
             }
@@ -222,8 +254,6 @@ public class DialogScreen implements Screen {
     private void saveStory() {
         try {
             Files.writeString(SAVE_FILE, storyTextArea.getText());
-            Gdx.app.log("DialogScreen", "Sauvegarde écrite dans " + SAVE_FILE.toAbsolutePath()
-                    + " (" + storyTextArea.getText().length() + " caractères)");
         } catch (IOException e) {
             Gdx.app.error("DialogScreen", "Impossible de sauvegarder la partie", e);
         }
@@ -231,9 +261,7 @@ public class DialogScreen implements Screen {
 
     private String loadSave() {
         try {
-            if (Files.exists(SAVE_FILE)) {
-                return Files.readString(SAVE_FILE);
-            }
+            if (Files.exists(SAVE_FILE)) return Files.readString(SAVE_FILE);
         } catch (IOException e) {
             Gdx.app.error("DialogScreen", "Impossible de charger la sauvegarde", e);
         }
@@ -245,7 +273,6 @@ public class DialogScreen implements Screen {
         Gdx.gl.glClearColor(BACKGROUND_COLOR.r, BACKGROUND_COLOR.g, BACKGROUND_COLOR.b, BACKGROUND_COLOR.a);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         stage.act(delta);
-        // Applique le scroll demandé APRÈS stage.act : le layout est alors à jour
         if (scrollToEnd) {
             scrollToEnd = false;
             applyScrollToBottom();
@@ -261,18 +288,12 @@ public class DialogScreen implements Screen {
     @Override
     public void show() {
         Gdx.input.setInputProcessor(stage);
-        // Au chargement, affiche la fin de la sauvegarde (là où l'histoire en est)
-        scrollToBottom();
+        requestScrollToBottom();
     }
 
-    @Override
-    public void hide() {}
-
-    @Override
-    public void pause() {}
-
-    @Override
-    public void resume() {}
+    @Override public void hide() {}
+    @Override public void pause() {}
+    @Override public void resume() {}
 
     @Override
     public void dispose() {
