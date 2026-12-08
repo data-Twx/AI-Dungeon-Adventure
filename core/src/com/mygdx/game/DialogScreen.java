@@ -4,10 +4,14 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -30,7 +34,8 @@ public class DialogScreen implements Screen {
     public DialogScreen(MainGame game) {
         this.game = game;
         this.stage = new Stage(new ScreenViewport());
-        this.skin = new Skin(Gdx.files.internal("skins/uiskin.json"));
+        // Skin construit 100% en code : plus de dépendance aux fichiers skins/uiskin.*
+        this.skin = buildSkin();
         this.mistralClient = new MistralClient();
 
         // Zone de texte pour l'histoire (reprend la sauvegarde si elle existe)
@@ -79,6 +84,55 @@ public class DialogScreen implements Screen {
 
         stage.addActor(table);
         Gdx.input.setInputProcessor(stage);
+    }
+
+    /**
+     * Construit le Skin entièrement en code (texture blanche 1x1 teintable + police par défaut
+     * embarquée dans libGDX). Aucun fichier asset requis : uiskin.json / uiskin.atlas /
+     * uiskin.png / default.fnt ne sont plus chargés.
+     */
+    private static Skin buildSkin() {
+        Skin skin = new Skin();
+
+        // Texture blanche 1x1, teintable à volonté pour tous les fonds
+        Pixmap pixmap = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+        pixmap.setColor(Color.WHITE);
+        pixmap.fill();
+        skin.add("white", new Texture(pixmap));
+        pixmap.dispose();
+
+        // Police par défaut fournie par libGDX (arial-15 embarqué dans le jar gdx)
+        BitmapFont font = new BitmapFont();
+        skin.add("default-font", font);
+
+        Drawable buttonUp = skin.newDrawable("white", new Color(0.28f, 0.28f, 0.36f, 1f));
+        Drawable buttonDown = skin.newDrawable("white", new Color(0.16f, 0.16f, 0.22f, 1f));
+        Drawable fieldBg = skin.newDrawable("white", new Color(0.13f, 0.13f, 0.18f, 1f));
+        Drawable cursor = skin.newDrawable("white", Color.WHITE);
+        Drawable selection = skin.newDrawable("white", new Color(0.30f, 0.50f, 0.85f, 0.6f));
+
+        // Labels
+        skin.add("default", new Label.LabelStyle(font, Color.WHITE));
+        skin.add("title", new Label.LabelStyle(font, new Color(0.95f, 0.85f, 0.45f, 1f)));
+
+        // Boutons texte
+        TextButton.TextButtonStyle textButtonStyle = new TextButton.TextButtonStyle(buttonUp, buttonDown, buttonUp, font);
+        textButtonStyle.fontColor = Color.WHITE;
+        skin.add("default", textButtonStyle);
+
+        // Champ de saisie
+        TextField.TextFieldStyle textFieldStyle = new TextField.TextFieldStyle(font, Color.WHITE, cursor, selection, fieldBg);
+        skin.add("default", textFieldStyle);
+
+        // Zone de texte multi-lignes (reprend le style du champ)
+        skin.add("default", new TextArea.TextAreaStyle(textFieldStyle));
+
+        // ScrollPane
+        ScrollPane.ScrollPaneStyle scrollPaneStyle = new ScrollPane.ScrollPaneStyle();
+        scrollPaneStyle.background = skin.newDrawable("white", new Color(0.10f, 0.10f, 0.14f, 0.9f));
+        skin.add("default", scrollPaneStyle);
+
+        return skin;
     }
 
     private void handleUserInput() {
