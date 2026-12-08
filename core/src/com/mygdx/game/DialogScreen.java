@@ -147,9 +147,11 @@ public class DialogScreen implements Screen {
 
     /** Fait défiler la zone d'histoire jusqu'en bas (la réponse la plus récente). */
     private void scrollToBottom() {
-        storyTextArea.setCursorPosition(storyTextArea.getText().length());
-        storyScrollPane.validate();
-        storyScrollPane.setScrollY(storyScrollPane.getMaxY());
+        Gdx.app.postRunnable(() -> {
+            storyTextArea.setCursorPosition(storyTextArea.getText().length());
+            storyScrollPane.validate();
+            storyScrollPane.setScrollY(storyScrollPane.getMaxY());
+        });
     }
 
     private void handleUserInput() {
