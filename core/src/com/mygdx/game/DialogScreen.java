@@ -162,18 +162,22 @@ public class DialogScreen implements Screen {
         setGenerating(true);
         storyTextArea.appendText("\n[Le maître du donjon réfléchit...]\n");
         scrollToBottom();
+        saveStory(); // Sauvegarde déjà la saisie du joueur
 
         // Appel IA en arrière-plan pour ne pas bloquer l'interface
         final String input = userInput;
         new Thread(() -> {
             try {
                 String generated = mistralClient.generateStory(input, 300);
+                Gdx.app.log("DialogScreen", "Réponse Ollama reçue : " + generated.length() + " caractères. Aperçu : "
+                        + generated.substring(0, Math.min(120, generated.length())).replace("\n", " "));
                 Gdx.app.postRunnable(() -> {
                     replaceThinking();
                     storyTextArea.appendText("\n" + generated + "\n");
                     scrollToBottom();
                     setGenerating(false);
                     saveStory();
+                    Gdx.app.log("DialogScreen", "Réponse ajoutée à l'UI et sauvegardée.");
                 });
             } catch (Exception e) {
                 String msg = e.getMessage() != null ? e.getMessage() : e.toString();
@@ -185,6 +189,7 @@ public class DialogScreen implements Screen {
                     storyTextArea.appendText("\n[Erreur IA : " + errorMsg + "]\n");
                     scrollToBottom();
                     setGenerating(false);
+                    saveStory(); // Sauvegarde aussi le chemin d'erreur
                 });
                 Gdx.app.error("DialogScreen", "Erreur API IA", e);
             }
@@ -205,6 +210,8 @@ public class DialogScreen implements Screen {
     private void saveStory() {
         try {
             Files.writeString(SAVE_FILE, storyTextArea.getText());
+            Gdx.app.log("DialogScreen", "Sauvegarde écrite dans " + SAVE_FILE.toAbsolutePath()
+                    + " (" + storyTextArea.getText().length() + " caractères)");
         } catch (IOException e) {
             Gdx.app.error("DialogScreen", "Impossible de sauvegarder la partie", e);
         }
