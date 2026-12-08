@@ -10,11 +10,11 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Client IA du jeu — 100 % LOCAL via Ollama.
- * 
+ *
  *   - URL    : variable d'env OLLAMA_URL   (défaut http://localhost:11434)
  *   - Modèle : **forcé à qwen3.5:4b** pour éviter les erreurs de modèle non adapté
  *              au format /api/chat non-streaming.
- * 
+ *
  * Plus de fallback cloud : si Ollama ne répond pas ou si le modèle est introuvable,
  * une erreur explicite est levée (plus de 402 Mistral silencieux).
  */
@@ -95,19 +95,33 @@ public class MistralClient {
 
         try (Response response = client.newCall(request).execute()) {
             String responseBody = response.body() != null ? response.body().string() : "";
-            System.out.println("[MistralClient] Réponse brute Ollama (" + response.code() + ", "
-                    + responseBody.length() + " caractères) : "
-                    + responseBody.substring(0, Math.min(300, responseBody.length())));
+
+            // LOG DÉTAILLÉ : Affiche la réponse brute complète pour diagnostic
+            System.out.println("[MistralClient DEBUG] Code HTTP : " + response.code());
+            System.out.println("[MistralClient DEBUG] Longueur réponse brute : " + responseBody.length() + " caractères");
+            System.out.println("[MistralClient DEBUG] Réponse brute complète :\n" + responseBody);
+
             if (!response.isSuccessful()) {
                 throw new IOException("Erreur Ollama (" + OLLAMA_URL + ") : " + response.code() + " - " + responseBody);
             }
+
             JSONObject json = new JSONObject(responseBody);
             if (json.has("error")) {
                 throw new IOException("Erreur Ollama : " + json.getString("error") +
                         " (modèle demandé : '" + OLLAMA_MODEL + "' — vérifiez que le modèle est installé via `ollama pull " + OLLAMA_MODEL + "`)");
             }
-            String content = json.getJSONObject("message").getString("content");
-            System.out.println("[MistralClient] content extrait : " + content.length() + " caractères.");
+
+            // Vérifie la présence de la clé "message" et de "content"
+            if (!json.has("message")) {
+                throw new IOException("Réponse Ollama invalide : clé 'message' manquante. Réponse : " + responseBody);
+            }
+            JSONObject message = json.getJSONObject("message");
+            if (!message.has("content")) {
+                throw new IOException("Réponse Ollama invalide : clé 'content' manquante dans 'message'. Réponse : " + responseBody);
+            }
+
+            String content = message.getString("content");
+            System.out.println("[MistralClient DEBUG] Contenu extrait : " + content.length() + " caractères.");
             return content;
         }
     }
