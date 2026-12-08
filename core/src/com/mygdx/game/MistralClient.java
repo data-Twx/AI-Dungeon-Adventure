@@ -10,11 +10,11 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Client IA du jeu — 100 % LOCAL via Ollama.
- *
+ * 
  *   - URL    : variable d'env OLLAMA_URL   (défaut http://localhost:11434)
  *   - Modèle : **forcé à qwen3.5:4b** pour éviter les erreurs de modèle non adapté
  *              au format /api/chat non-streaming.
- *
+ * 
  * Plus de fallback cloud : si Ollama ne répond pas ou si le modèle est introuvable,
  * une erreur explicite est levée (plus de 402 Mistral silencieux).
  */
@@ -95,7 +95,7 @@ public class MistralClient {
 
         try (Response response = client.newCall(request).execute()) {
             String responseBody = response.body() != null ? response.body().string() : "";
-
+            
             // LOG DÉTAILLÉ : Affiche la réponse brute complète pour diagnostic
             System.out.println("[MistralClient DEBUG] Code HTTP : " + response.code());
             System.out.println("[MistralClient DEBUG] Longueur réponse brute : " + responseBody.length() + " caractères");
@@ -111,16 +111,23 @@ public class MistralClient {
                         " (modèle demandé : '" + OLLAMA_MODEL + "' — vérifiez que le modèle est installé via `ollama pull " + OLLAMA_MODEL + "`)");
             }
 
-            // Vérifie la présence de la clé "message" et de "content"
+            // --- LOGIQUE DE RÉCUPÉRATION DU CONTENU ---
             if (!json.has("message")) {
                 throw new IOException("Réponse Ollama invalide : clé 'message' manquante. Réponse : " + responseBody);
             }
             JSONObject message = json.getJSONObject("message");
-            if (!message.has("content")) {
-                throw new IOException("Réponse Ollama invalide : clé 'content' manquante dans 'message'. Réponse : " + responseBody);
+            String content = message.optString("content", "");
+            String thinking = message.optString("thinking", "");
+
+            // Si 'content' est vide, on prend 'thinking' (compatible avec qwen3.5:4b)
+            if (content.isEmpty() && !thinking.isEmpty()) {
+                System.out.println("[MistralClient DEBUG] Champ 'content' vide, utilisation de 'thinking' (" + thinking.length() + " caractères).");
+                content = thinking;
+            } else if (content.isEmpty()) {
+                System.out.println("[MistralClient DEBUG] Champs 'content' et 'thinking' vides !");
+                content = "Désolé, je n'ai pas pu générer de réponse.";
             }
 
-            String content = message.getString("content");
             System.out.println("[MistralClient DEBUG] Contenu extrait : " + content.length() + " caractères.");
             return content;
         }
