@@ -12,6 +12,7 @@ import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
@@ -54,10 +55,16 @@ public class DialogScreen implements Screen {
         storyTextArea.setDisabled(true);
         storyTextArea.setPrefRows(18);
         storyTextArea.setCursorPosition(initialText.length());
+        // CRUCIAL : le TextArea ne capte plus la souris/molette,
+        // les événements de scroll passent directement au ScrollPane parent.
+        storyTextArea.setTouchable(Touchable.disabled);
 
-        this.storyScrollPane = new ScrollPane(storyTextArea);
-        storyScrollPane.setForceScroll(false, true);
-        storyScrollPane.setFadeScrollBars(false);
+        this.storyScrollPane = new ScrollPane(storyTextArea, skin);
+        // Flick scroll activé : molette + glisser-déposer fonctionnent librement
+        storyScrollPane.setFlickScroll(true);
+        storyScrollPane.setFadeScrollBars(false);          // barre toujours visible
+        storyScrollPane.setScrollingDisabled(false, false); // jamais bloqué
+        storyScrollPane.setOverscroll(false, false);
 
         this.userInputField = new TextField("", skin);
         userInputField.setMessageText("Entrez votre choix ou une action... (Entrée pour envoyer)");
@@ -102,7 +109,7 @@ public class DialogScreen implements Screen {
         // Panneau d'inventaire
         this.inventoryList = new com.badlogic.gdx.scenes.scene2d.ui.List<>(skin);
         inventoryList.setItems(toArray(inventory));
-        ScrollPane inventoryScroll = new ScrollPane(inventoryList);
+        ScrollPane inventoryScroll = new ScrollPane(inventoryList, skin);
         inventoryScroll.setFadeScrollBars(false);
 
         Table table = new Table();
@@ -110,7 +117,6 @@ public class DialogScreen implements Screen {
         table.center();
         table.add(new Label("Histoire Interactive", skin, "title")).colspan(4).padBottom(10).row();
         table.add(backendLabel).colspan(4).padBottom(15).row();
-        // Menu contextuel agrandi : histoire à gauche, inventaire à droite
         table.add(storyScrollPane).width(720).height(420).padRight(15).padBottom(20);
         Table side = new Table();
         side.add(new Label("🎒 Inventaire", skin)).padBottom(8).row();
@@ -159,9 +165,14 @@ public class DialogScreen implements Screen {
 
         ScrollPane.ScrollPaneStyle scrollPaneStyle = new ScrollPane.ScrollPaneStyle();
         scrollPaneStyle.background = skin.newDrawable("white", new Color(0.10f, 0.10f, 0.14f, 0.9f));
+        scrollPaneStyle.hScrollKnob = skin.newDrawable("white", new Color(0.40f, 0.40f, 0.50f, 1f));
+        scrollPaneStyle.vScrollKnob = skin.newDrawable("white", new Color(0.40f, 0.40f, 0.50f, 1f));
+        scrollPaneStyle.hScroll = skin.newDrawable("white", new Color(0.20f, 0.20f, 0.26f, 1f));
+        scrollPaneStyle.vScroll = skin.newDrawable("white", new Color(0.20f, 0.20f, 0.26f, 1f));
         skin.add("default", scrollPaneStyle);
 
-        com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle listStyle = new com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle(font, Color.WHITE, Color.WHITE, listSel, listBg);
+        com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle listStyle =
+                new com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle(font, Color.WHITE, Color.WHITE, listSel, listBg);
         skin.add("default", listStyle);
 
         return skin;
@@ -171,9 +182,8 @@ public class DialogScreen implements Screen {
         this.scrollToEnd = true;
     }
 
+    /** Scroll vers le bas, appliqué dans render() quand le layout est à jour. */
     private void applyScrollToBottom() {
-        storyTextArea.setCursorPosition(storyTextArea.getText().length());
-        storyScrollPane.validate();
         storyScrollPane.layout();
         storyScrollPane.setScrollY(storyScrollPane.getMaxY());
     }
@@ -194,7 +204,6 @@ public class DialogScreen implements Screen {
             }
             inventoryList.setItems(toArray(inventory));
         }
-        // Retire la ligne INVENTAIRE: de l'histoire affichée
         return generated.substring(0, idx).trim();
     }
 
@@ -273,6 +282,8 @@ public class DialogScreen implements Screen {
         Gdx.gl.glClearColor(BACKGROUND_COLOR.r, BACKGROUND_COLOR.g, BACKGROUND_COLOR.b, BACKGROUND_COLOR.a);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         stage.act(delta);
+        // Scroll auto vers le bas UNIQUEMENT après une nouvelle réponse :
+        // le joueur peut remonter librement avec la molette à tout moment.
         if (scrollToEnd) {
             scrollToEnd = false;
             applyScrollToBottom();
