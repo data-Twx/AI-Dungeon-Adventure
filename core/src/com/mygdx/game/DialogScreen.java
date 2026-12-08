@@ -174,18 +174,18 @@ public class DialogScreen implements Screen {
         skin.add("white", new Texture(pixmap));
         pixmap.dispose();
 
-        // Charger les fonts depuis assets/fonts
+        // Charger les fonts depuis le classpath interne sous fonts/
         FreeTypeFontParameter param = new FreeTypeFontParameter();
         param.size = 16;
         param.characters = FreeTypeFontGenerator.DEFAULT_CHARS;
-        FreeTypeFontGenerator generator = new FreeTypeFontGenerator(Gdx.files.internal("assets/fonts/Roboto-Regular.ttf"));
+        FreeTypeFontGenerator generator = new FreeTypeFontGenerator(Gdx.files.internal("fonts/Roboto-Regular.ttf"));
         BitmapFont font = generator.generateFont(param); // Taille pour le texte narratif
         generator.dispose();
 
         FreeTypeFontParameter paramPixel = new FreeTypeFontParameter();
         paramPixel.size = 12;
         paramPixel.characters = FreeTypeFontGenerator.DEFAULT_CHARS;
-        FreeTypeFontGenerator generatorPixel = new FreeTypeFontGenerator(Gdx.files.internal("assets/fonts/PressStart2P.ttf"));
+        FreeTypeFontGenerator generatorPixel = new FreeTypeFontGenerator(Gdx.files.internal("fonts/PressStart2P.ttf"));
         BitmapFont pixelFont = generatorPixel.generateFont(paramPixel); // Taille pour l'UI
         generatorPixel.dispose();
 
