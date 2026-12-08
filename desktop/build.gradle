@@ -10,6 +10,8 @@ sourceSets {
         resources {
             // Inclut les assets des modules core et du répertoire racine dans le classpath desktop
             srcDirs = ["../core/assets", "../assets"]
+            // Roboto-Light.ttf existe dans les deux dossiers : on garde la copie de core/assets
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
         }
     }
 }
