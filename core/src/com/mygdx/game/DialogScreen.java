@@ -19,6 +19,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
+import com.mygdx.game.utils.GeminiImageGenerator;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,6 +41,8 @@ public class DialogScreen implements Screen {
     private final MistralClient mistralClient;
     private final com.badlogic.gdx.scenes.scene2d.ui.List<String> inventoryList;
     private final ArrayList<String> inventory = new ArrayList<>();
+    private final Image sceneImage;
+    private Texture sceneTexture;
     private boolean generating = false;
     private boolean scrollToEnd = false;
 
@@ -84,6 +87,7 @@ public class DialogScreen implements Screen {
                 storyTextArea.setText("Nouvelle partie ! Décrivez votre héros ou la scène de départ...");
                 inventory.clear();
                 inventoryList.setItems(toArray(inventory));
+                clearSceneImage();
                 saveStory();
                 requestScrollToBottom();
             }
@@ -109,15 +113,20 @@ public class DialogScreen implements Screen {
         inventoryScroll.setFadeScrollBars(false);
         inventoryScroll.setScrollingDisabled(true, false);
 
+        // Image de la scène courante (générée via Gemini/Imagen)
+        this.sceneImage = new Image();
+        sceneImage.setScaling(com.badlogic.gdx.utils.Scaling.fit);
+
         Table table = new Table();
         table.setFillParent(true);
         table.center();
         table.add(new Label("Histoire Interactive", skin, "title")).colspan(4).padBottom(10).row();
         table.add(backendLabel).colspan(4).padBottom(15).row();
-        table.add(storyScrollPane).width(720).height(420).padRight(15).padBottom(20);
+        table.add(sceneImage).width(720).height(270).padBottom(10).row();
+        table.add(storyScrollPane).width(720).height(300).padRight(15).padBottom(20);
         Table side = new Table();
         side.add(new Label("🎒 Inventaire", skin)).padBottom(8).row();
-        side.add(inventoryScroll).width(190).height(420);
+        side.add(inventoryScroll).width(190).height(300);
         table.add(side).colspan(3).padBottom(20).row();
         table.add(userInputField).width(500).padRight(10);
         table.add(submitButton).padRight(10);
@@ -256,6 +265,46 @@ public class DialogScreen implements Screen {
         return generated.substring(0, idx).trim();
     }
 
+    /**
+     * Construit un prompt d'image à partir du dernier passage de l'histoire
+     * et lance la génération en arrière-plan (cache local inclus).
+     */
+    private void updateSceneImage(String storyPart) {
+        if (storyPart == null || storyPart.length() < 20) return;
+        // On prend un extrait du texte pour le prompt (max ~300 caractères)
+        String excerpt = storyPart.length() > 300 ? storyPart.substring(0, 300) : storyPart;
+        String prompt = "Illustration de scène de jeu de rôle fantasy : " + excerpt
+                + ". Style dark fantasy, peinture numérique, éclairage dramatique, 16:9";
+        String outputPath = "scenes/scene_" + Math.abs(excerpt.hashCode()) + ".png";
+
+        new Thread(() -> {
+            com.badlogic.gdx.files.FileHandle img = GeminiImageGenerator.getOrGenerateImage(prompt, outputPath);
+            if (img == null) return;
+            Gdx.app.postRunnable(() -> {
+                try {
+                    Texture tex = new Texture(img);
+                    setSceneTexture(tex);
+                } catch (Exception e) {
+                    Gdx.app.error("DialogScreen", "Impossible d'afficher l'image générée", e);
+                }
+            });
+        }).start();
+    }
+
+    private void setSceneTexture(Texture tex) {
+        if (sceneTexture != null) sceneTexture.dispose();
+        sceneTexture = tex;
+        sceneImage.setDrawable(new com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable(tex));
+    }
+
+    private void clearSceneImage() {
+        if (sceneTexture != null) {
+            sceneTexture.dispose();
+            sceneTexture = null;
+        }
+        sceneImage.setDrawable(null);
+    }
+
     private void handleUserInput() {
         if (generating) return;
         String userInput = userInputField.getText().trim();
@@ -286,6 +335,7 @@ public class DialogScreen implements Screen {
                     requestScrollToBottom();
                     setGenerating(false);
                     saveStory();
+                    updateSceneImage(storyPart);
                     Gdx.app.log("DialogScreen", "Réponse ajoutée à l'UI et sauvegardée.");
                 });
             } catch (Exception e) {
@@ -378,5 +428,6 @@ public class DialogScreen implements Screen {
     public void dispose() {
         stage.dispose();
         skin.dispose();
+        clearSceneImage();
     }
 }
