@@ -12,14 +12,15 @@ import java.util.concurrent.TimeUnit;
  * Client IA du jeu — 100 % LOCAL via Ollama.
  *
  *   - URL    : variable d'env OLLAMA_URL   (défaut http://localhost:11434)
- *   - Modèle : **forcé à lfm3** pour garantir la compatibilité avec le format attendu.
+ *   - Modèle : **forcé à lfm3** pour éviter les erreurs de modèle non adapté
+ *              au format /api/chat non-streaming.
  *
  * Plus de fallback cloud : si Ollama ne répond pas ou si le modèle est introuvable,
- * une erreur explicite est levée.
+ * une erreur explicite est levée (plus de 402 Mistral silencieux).
  */
 public class MistralClient {
     private static final String OLLAMA_URL = envOrDefault("OLLAMA_URL", "http://localhost:11434");
-    // Modèle forcé pour éviter toute ambiguïté
+    // Modèle forcé pour garantir la compatibilité avec /api/chat non-streaming
     private static final String OLLAMA_MODEL = "lfm3";
 
     private static final String SYSTEM_PROMPT =
@@ -35,10 +36,12 @@ public class MistralClient {
     public MistralClient() {
         this.client = new OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(300, TimeUnit.SECONDS)
+                .readTimeout(300, TimeUnit.SECONDS) // génération locale CPU potentiellement lente
                 .writeTimeout(15, TimeUnit.SECONDS)
                 .build();
         history.add(new JSONObject().put("role", "system").put("content", SYSTEM_PROMPT));
+        
+        // URL et modèle forcés pour éviter toute ambiguïté
         this.backend = "Ollama local (" + OLLAMA_URL + ") · modèle : " + OLLAMA_MODEL;
     }
 
@@ -79,7 +82,7 @@ public class MistralClient {
                 .put("temperature", 0.8);
 
         JSONObject body = new JSONObject()
-                .put("model", OLLAMA_MODEL)
+                .put("model", OLLAMA_MODEL) // modèle forcé
                 .put("messages", new JSONArray(history))
                 .put("stream", false)
                 .put("options", options);
@@ -94,8 +97,8 @@ public class MistralClient {
             String responseBody = response.body() != null ? response.body().string() : "";
 
             // LOG DÉTAILLÉ : Affiche la réponse brute complète pour diagnostic
-            System.out.println("[Ollama DEBUG] Code HTTP : " + response.code());
-            System.out.println("[Ollama DEBUG] Longueur réponse brute : " + responseBody.length() + " caractères");
+            System.out.println("[MistralClient DEBUG] Code HTTP : " + response.code());
+            System.out.println("[MistralClient DEBUG] Longueur réponse brute : " + responseBody.length() + " caractères");
 
             if (!response.isSuccessful()) {
                 throw new IOException("Erreur Ollama (" + OLLAMA_URL + ") : " + response.code() + " - " + responseBody);
@@ -104,27 +107,32 @@ public class MistralClient {
             JSONObject json = new JSONObject(responseBody);
             if (json.has("error")) {
                 throw new IOException("Erreur Ollama : " + json.getString("error") +
-                        " (modèle demandé : '" + OLLAMA_MODEL + "' — vérifiez que le modèle est installé via `ollama pull " + OLLAMA_MODEL + "`) ");
+                        " (modèle demandé : '" + OLLAMA_MODEL + "' — vérifiez que le modèle est installé via `ollama pull " + OLLAMA_MODEL + "`)");
             }
 
+            // Vérifie la présence de la clé "message"
             if (!json.has("message")) {
                 throw new IOException("Réponse Ollama invalide : clé 'message' manquante. Réponse : " + responseBody);
             }
             JSONObject message = json.getJSONObject("message");
 
-            // **LOGIQUE CORRIGÉE POUR lfm3 : On extrait d'abord 'content', puis 'response' si 'content' est vide**
-            String content = message.optString("content", "");
-
-            if (content.isEmpty() && message.has("response")) {
+            // --- LOGIQUE DE RÉCUPÉRATION DU CONTENU POUR lfm3 ---
+            String content = "";
+            if (message.has("content")) {
+                content = message.getString("content");
+            } else if (message.has("response")) {
                 content = message.getString("response");
-                System.out.println("[Ollama DEBUG] Clé 'content' vide, utilisation de 'response' (" + content.length() + " caractères).");
-            } else if (content.isEmpty()) {
-                System.out.println("[Ollama DEBUG] Champs 'content' et 'response' vides !");
+                System.out.println("[MistralClient DEBUG] Clé 'content' vide, utilisation de 'response' (" + content.length() + " caractères).");
+            } else if (message.has("thinking")) {
+                content = message.getString("thinking");
+                System.out.println("[MistralClient DEBUG] Clés 'content' et 'response' vides, utilisation de 'thinking' (" + content.length() + " caractères).");
+            } else {
+                System.out.println("[MistralClient DEBUG] Aucun champ de contenu trouvé (content/response/thinking vides) !");
                 content = "Désolé, je n'ai pas pu générer de réponse.";
             }
 
-            System.out.println("[Ollama DEBUG] Contenu final extrait : " + content.length() + " caractères.");
-            System.out.println("[Ollama DEBUG] Aperçu : " + (content.length() > 50 ? content.substring(0, 50) + "..." : content));
+            System.out.println("[MistralClient DEBUG] Contenu final extrait : " + content.length() + " caractères.");
+            System.out.println("[MistralClient DEBUG] Aperçu du contenu : " + (content.length() > 100 ? content.substring(0, 100) + "..." : content));
             return content;
         }
     }
