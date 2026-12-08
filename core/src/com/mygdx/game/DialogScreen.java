@@ -26,6 +26,7 @@ public class DialogScreen implements Screen {
     private final Skin skin;
     private final MainGame game;
     private final TextArea storyTextArea;
+    private final ScrollPane storyScrollPane;
     private final TextField userInputField;
     private final TextButton submitButton;
     private final Label backendLabel;
@@ -47,6 +48,10 @@ public class DialogScreen implements Screen {
         this.storyTextArea = new TextArea(initialText, skin);
         storyTextArea.setDisabled(true);
         storyTextArea.setPrefRows(15);
+        // Place le curseur à la fin pour que le texte initial soit entièrement visible
+        storyTextArea.setCursorPosition(initialText.length());
+
+        this.storyScrollPane = new ScrollPane(storyTextArea);
 
         // Champ de texte pour l'entrée utilisateur
         this.userInputField = new TextField("", skin);
@@ -70,6 +75,7 @@ public class DialogScreen implements Screen {
                 mistralClient.resetHistory();
                 storyTextArea.setText("Nouvelle partie ! Décrivez votre héros ou la scène de départ...");
                 saveStory();
+                scrollToBottom();
             }
         });
 
@@ -83,7 +89,7 @@ public class DialogScreen implements Screen {
         table.center();
         table.add(new Label("Histoire Interactive", skin, "title")).colspan(3).padBottom(10).row();
         table.add(backendLabel).colspan(3).padBottom(15).row();
-        table.add(new ScrollPane(storyTextArea)).width(600).height(300).colspan(3).padBottom(20).row();
+        table.add(storyScrollPane).width(600).height(300).colspan(3).padBottom(20).row();
         table.add(userInputField).width(400).padRight(10);
         table.add(submitButton).padRight(10);
         table.add(resetButton);
@@ -139,6 +145,13 @@ public class DialogScreen implements Screen {
         return skin;
     }
 
+    /** Fait défiler la zone d'histoire jusqu'en bas (la réponse la plus récente). */
+    private void scrollToBottom() {
+        storyTextArea.setCursorPosition(storyTextArea.getText().length());
+        storyScrollPane.validate();
+        storyScrollPane.setScrollY(storyScrollPane.getMaxY());
+    }
+
     private void handleUserInput() {
         if (generating) return; // Évite les doubles clics pendant la génération
         String userInput = userInputField.getText().trim();
@@ -148,6 +161,7 @@ public class DialogScreen implements Screen {
         userInputField.setText("");
         setGenerating(true);
         storyTextArea.appendText("\n[Le maître du donjon réfléchit...]\n");
+        scrollToBottom();
 
         // Appel IA en arrière-plan pour ne pas bloquer l'interface
         final String input = userInput;
@@ -157,6 +171,7 @@ public class DialogScreen implements Screen {
                 Gdx.app.postRunnable(() -> {
                     replaceThinking();
                     storyTextArea.appendText("\n" + generated + "\n");
+                    scrollToBottom();
                     setGenerating(false);
                     saveStory();
                 });
@@ -168,6 +183,7 @@ public class DialogScreen implements Screen {
                 Gdx.app.postRunnable(() -> {
                     replaceThinking();
                     storyTextArea.appendText("\n[Erreur IA : " + errorMsg + "]\n");
+                    scrollToBottom();
                     setGenerating(false);
                 });
                 Gdx.app.error("DialogScreen", "Erreur API IA", e);
@@ -221,6 +237,8 @@ public class DialogScreen implements Screen {
     @Override
     public void show() {
         Gdx.input.setInputProcessor(stage);
+        // Au chargement, affiche la fin de la sauvegarde (là où l'histoire en est)
+        Gdx.app.postRunnable(this::scrollToBottom);
     }
 
     @Override
