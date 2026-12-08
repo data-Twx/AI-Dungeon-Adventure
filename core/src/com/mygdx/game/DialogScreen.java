@@ -171,8 +171,11 @@ public class DialogScreen implements Screen {
         scrollPaneStyle.vScroll = skin.newDrawable("white", new Color(0.20f, 0.20f, 0.26f, 1f));
         skin.add("default", scrollPaneStyle);
 
+        // ListStyle : constructeur à 4 args (font, fontColor, selectedFontColor, selection),
+        // le fond se définit via le champ 'background'.
         com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle listStyle =
-                new com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle(font, Color.WHITE, Color.WHITE, listSel, listBg);
+                new com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle(font, Color.WHITE, Color.WHITE, listSel);
+        listStyle.background = listBg;
         skin.add("default", listStyle);
 
         return skin;
