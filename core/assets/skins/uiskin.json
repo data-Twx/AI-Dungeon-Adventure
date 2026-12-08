@@ -1,25 +1,29 @@
 {
+  "com.badlogic.gdx.graphics.Color": {
+    "white": { "r": 1, "g": 1, "b": 1, "a": 1 },
+    "black": { "r": 0, "g": 0, "b": 0, "a": 1 },
+    "gray":  { "r": 0.5, "g": 0.5, "b": 0.5, "a": 1 }
+  },
   "com.badlogic.gdx.scenes.scene2d.ui.Skin": {
-    "default-font": "fonts/Roboto-Light.ttf",
-    "com.badlogic.gdx.graphics.Color": {
-      "white": { "r": 1, "g": 1, "b": 1, "a": 1 },
-      "black": { "r": 0, "g": 0, "b": 0, "a": 1 }
-    },
-    "com.badlogic.gdx.scenes.scene2d.ui.Button$ButtonStyle": {
-      "default": {
-        "up": "default-round",
-        "down": "default-round-down",
-        "font": "default-font",
-        "fontColor": "white"
-      }
-    },
-    "com.badlogic.gdx.scenes.scene2d.ui.TextButton$TextButtonStyle": {
-      "default": {
-        "up": "default-round",
-        "down": "default-round-down",
-        "font": "default-font",
-        "fontColor": "white"
-      }
-    }
+    "default-font": "default.fnt"
+  },
+  "com.badlogic.gdx.scenes.scene2d.ui.Label$LabelStyle": {
+    "default": { "font": "default-font", "fontColor": "white" },
+    "title":   { "font": "default-font", "fontColor": "white" }
+  },
+  "com.badlogic.gdx.scenes.scene2d.ui.Button$ButtonStyle": {
+    "default": { "up": "default-round", "down": "default-round-down", "font": "default-font", "fontColor": "white" }
+  },
+  "com.badlogic.gdx.scenes.scene2d.ui.TextButton$TextButtonStyle": {
+    "default": { "up": "default-round", "down": "default-round-down", "font": "default-font", "fontColor": "white" }
+  },
+  "com.badlogic.gdx.scenes.scene2d.ui.TextField$TextFieldStyle": {
+    "default": { "font": "default-font", "fontColor": "white", "background": "textfield", "cursor": "cursor", "selection": "selection" }
+  },
+  "com.badlogic.gdx.scenes.scene2d.ui.TextArea$TextAreaStyle": {
+    "default": { "font": "default-font", "fontColor": "white", "background": "textfield", "cursor": "cursor", "selection": "selection" }
+  },
+  "com.badlogic.gdx.scenes.scene2d.ui.ScrollPane$ScrollPaneStyle": {
+    "default": { "background": "default-pane" }
   }
 }
