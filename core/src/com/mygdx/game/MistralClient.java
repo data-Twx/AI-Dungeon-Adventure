@@ -25,7 +25,8 @@ public class MistralClient {
 
     private static final String SYSTEM_PROMPT =
             "Tu es le maître du donjon d'un jeu d'aventure textuel (AI Dungeon). " +
-            "Tu racontes l'histoire à la deuxième personne, de façon immersive et concise. " +
+            "Réponds en FRANÇAIS, de façon immersive et concise. " +
+            "Raconte l'histoire à la deuxième personne. " +
             "Termine chaque réponse en proposant 2 ou 3 choix d'action possibles.";
 
     private final OkHttpClient client;
@@ -111,7 +112,7 @@ public class MistralClient {
             JSONObject json = new JSONObject(responseBody);
             if (json.has("error")) {
                 throw new IOException("Erreur Ollama : " + json.getString("error") +
-                        " (modèle demandé : '" + OLLAMA_MODEL + "' — vérifiez que le modèle est installé via `ollama pull " + OLLAMA_MODEL + "`)");
+                        " (modèle demandé : '" + OLLAMA_MODEL + "' — vérifiez que le modèle est installé via `ollama pull " + OLLAMA_MODEL + "`) ");
             }
 
             // Vérifie la présence de la clé "message"
@@ -132,7 +133,7 @@ public class MistralClient {
                 System.out.println("[MistralClient DEBUG] Clés 'content' et 'response' vides, utilisation de 'thinking' (" + content.length() + " caractères).");
             } else {
                 System.out.println("[MistralClient DEBUG] Aucun champ de contenu trouvé (content/response/thinking vides) !");
-                content = "Désolé, je n'ai pas pu générer de réponse.";
+                content = "Désolé, je n'ai pas pas pu générer de réponse.";
             }
 
             System.out.println("[MistralClient DEBUG] Contenu final extrait : " + content.length() + " caractères.");
