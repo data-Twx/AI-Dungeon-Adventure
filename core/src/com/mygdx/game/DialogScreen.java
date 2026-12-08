@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
@@ -53,11 +54,7 @@ public class DialogScreen implements Screen {
         }
         this.storyTextArea = new TextArea(initialText, skin);
         storyTextArea.setDisabled(true);
-        // NE PAS appeler setPrefRows() ici : une hauteur préférée fixe empêche
-        // le ScrollPane de détecter que le contenu dépasse la zone visible.
         storyTextArea.setCursorPosition(initialText.length());
-        // Le TextArea ne capte plus la souris/molette : les événements de scroll
-        // passent directement au ScrollPane parent.
         storyTextArea.setTouchable(Touchable.disabled);
 
         this.storyScrollPane = new ScrollPane(storyTextArea, skin);
@@ -83,7 +80,6 @@ public class DialogScreen implements Screen {
             public void changed(ChangeEvent event, Actor actor) {
                 if (generating) return;
                 mistralClient.resetHistory();
-                game.setHeroClass("");
                 storyTextArea.setText("Nouvelle partie ! Décrivez votre héros ou la scène de départ...");
                 inventory.clear();
                 inventoryList.setItems(toArray(inventory));
@@ -92,7 +88,6 @@ public class DialogScreen implements Screen {
             }
         });
 
-        // Entrée = soumettre
         stage.addListener(new InputListener() {
             @Override
             public boolean keyDown(InputEvent event, int keycode) {
@@ -107,12 +102,10 @@ public class DialogScreen implements Screen {
         this.backendLabel = new Label(mistralClient.getBackendLabel(), skin);
         backendLabel.setColor(new Color(0.55f, 0.85f, 0.55f, 1f));
 
-        // Panneau d'inventaire
         this.inventoryList = new com.badlogic.gdx.scenes.scene2d.ui.List<>(skin);
         inventoryList.setItems(toArray(inventory));
         ScrollPane inventoryScroll = new ScrollPane(inventoryList, skin);
         inventoryScroll.setFadeScrollBars(false);
-        // Désactive le scroll horizontal dans l'inventaire
         inventoryScroll.setScrollingDisabled(true, false);
 
         Table table = new Table();
@@ -132,65 +125,37 @@ public class DialogScreen implements Screen {
         stage.addActor(table);
         Gdx.input.setInputProcessor(stage);
 
-        // Initialisation de l'inventaire avec l'arme/classe par défaut
         updateDefaultInventory();
     }
 
-    /**
-     * Détecte la classe du héros à partir de la saisie du joueur.
-     */
-    private void detectHeroClass(String input) {
-        if (game.getHeroClass() != null && !game.getHeroClass().isEmpty()) return;
-        String lower = input.toLowerCase();
-        if (lower.contains("guerrier") || lower.contains("chevalier") || lower.contains("barbare")) {
-            game.setHeroClass("guerrier");
-        } else if (lower.contains("sorcier") || lower.contains("mage") || lower.contains("enchanteur")) {
-            game.setHeroClass("sorcier");
-        } else if (lower.contains("druide")) {
-            game.setHeroClass("druide");
-        } else if (lower.contains("nain")) {
-            game.setHeroClass("nain");
-        } else if (lower.contains("voleur") || lower.contains("assassin") || lower.contains("rôdeur") || lower.contains("rodeur")) {
-            game.setHeroClass("voleur");
-        } else if (lower.contains("archer") || lower.contains("ranger")) {
-            game.setHeroClass("archer");
-        } else if (lower.contains("prêtre") || lower.contains("pretre") || lower.contains("paladin") || lower.contains("clerc")) {
-            game.setHeroClass("prêtre");
-        }
-        updateDefaultInventory();
-    }
-
-    /**
-     * Met à jour l'inventaire avec l'arme/classe par défaut du héros.
-     */
     private void updateDefaultInventory() {
         inventory.clear();
         String heroClass = game.getHeroClass();
-        if (heroClass != null && !heroClass.isEmpty()) {
+        if (heroClass != null) {
             switch (heroClass.toLowerCase()) {
                 case "guerrier":
-                    inventory.add("⚔️ Épée du guerrier");
+                    inventory.add("Épée du guerrier");
                     break;
                 case "sorcier":
-                    inventory.add("🪄 Sceptre du sorcier");
+                    inventory.add("Sceptre du sorcier");
                     break;
                 case "druide":
-                    inventory.add("🌿 Bâton du druide");
+                    inventory.add("Bâton du druide");
                     break;
                 case "nain":
-                    inventory.add("🪓 Hache du nain");
+                    inventory.add("Hache du nain");
                     break;
                 case "voleur":
-                    inventory.add("🗡️ Dague du voleur");
+                    inventory.add("Dagues du voleur");
                     break;
                 case "archer":
-                    inventory.add("🏹 Arc de l'archer");
+                    inventory.add("Arc de l'archer");
                     break;
                 case "prêtre":
-                    inventory.add("✨ Masse du prêtre");
+                    inventory.add("Bâton sacré du prêtre");
                     break;
                 default:
-                    inventory.add("✋ Mains nues");
+                    inventory.add("Arme par défaut");
             }
         }
         inventoryList.setItems(toArray(inventory));
@@ -208,39 +173,55 @@ public class DialogScreen implements Screen {
         skin.add("white", new Texture(pixmap));
         pixmap.dispose();
 
-        BitmapFont font = new BitmapFont();
-        skin.add("default-font", font);
+        // Charger les fonts depuis assets/fonts
+        FreeTypeFontGenerator generator = new FreeTypeFontGenerator(Gdx.files.internal("assets/fonts/Roboto-Regular.ttf"));
+        BitmapFont font = generator.generateFont(16); // Taille pour le texte narratif
+        generator.dispose();
 
-        Drawable buttonUp = skin.newDrawable("white", new Color(0.28f, 0.28f, 0.36f, 1f));
-        Drawable buttonDown = skin.newDrawable("white", new Color(0.16f, 0.16f, 0.22f, 1f));
-        Drawable fieldBg = skin.newDrawable("white", new Color(0.13f, 0.13f, 0.18f, 1f));
-        Drawable cursor = skin.newDrawable("white", Color.WHITE);
-        Drawable selection = skin.newDrawable("white", new Color(0.30f, 0.50f, 0.85f, 0.6f));
-        Drawable listBg = skin.newDrawable("white", new Color(0.10f, 0.10f, 0.14f, 0.9f));
-        Drawable listSel = skin.newDrawable("white", new Color(0.25f, 0.35f, 0.55f, 0.8f));
+        FreeTypeFontGenerator generatorPixel = new FreeTypeFontGenerator(Gdx.files.internal("assets/fonts/PressStart2P.ttf"));
+        BitmapFont pixelFont = generatorPixel.generateFont(12); // Taille pour l'UI
+        generatorPixel.dispose();
 
-        skin.add("default", new Label.LabelStyle(font, Color.WHITE));
+        // Styles pour le texte narratif
+        Label.LabelStyle labelStyle = new Label.LabelStyle(font, Color.WHITE);
+        skin.add("default", labelStyle);
         skin.add("title", new Label.LabelStyle(font, new Color(0.95f, 0.85f, 0.45f, 1f)));
 
-        TextButton.TextButtonStyle textButtonStyle = new TextButton.TextButtonStyle(buttonUp, buttonDown, buttonUp, font);
+        // Styles pour les boutons et champs de texte
+        TextButton.TextButtonStyle textButtonStyle = new TextButton.TextButtonStyle(
+            skin.newDrawable("white", new Color(0.28f, 0.28f, 0.36f, 1f)),
+            skin.newDrawable("white", new Color(0.16f, 0.16f, 0.22f, 1f)),
+            skin.newDrawable("white", new Color(0.28f, 0.28f, 0.36f, 1f)),
+            pixelFont
+        );
         textButtonStyle.fontColor = Color.WHITE;
         skin.add("default", textButtonStyle);
 
-        TextField.TextFieldStyle textFieldStyle = new TextField.TextFieldStyle(font, Color.WHITE, cursor, selection, fieldBg);
+        TextField.TextFieldStyle textFieldStyle = new TextField.TextFieldStyle(
+            pixelFont, Color.WHITE,
+            skin.newDrawable("white", Color.WHITE),
+            skin.newDrawable("white", new Color(0.30f, 0.50f, 0.85f, 0.6f)),
+            skin.newDrawable("white", new Color(0.13f, 0.13f, 0.18f, 1f))
+        );
         skin.add("default", textFieldStyle);
 
-        ScrollPane.ScrollPaneStyle scrollPaneStyle = new ScrollPane.ScrollPaneStyle();
-        scrollPaneStyle.background = skin.newDrawable("white", new Color(0.10f, 0.10f, 0.14f, 0.9f));
-        scrollPaneStyle.hScrollKnob = skin.newDrawable("white", new Color(0.40f, 0.40f, 0.50f, 1f));
-        scrollPaneStyle.vScrollKnob = skin.newDrawable("white", new Color(0.40f, 0.40f, 0.50f, 1f));
-        scrollPaneStyle.hScroll = skin.newDrawable("white", new Color(0.20f, 0.20f, 0.26f, 1f));
-        scrollPaneStyle.vScroll = skin.newDrawable("white", new Color(0.20f, 0.20f, 0.26f, 1f));
-        skin.add("default", scrollPaneStyle);
-
+        // Style pour la liste d'inventaire
         com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle listStyle =
-                new com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle(font, Color.WHITE, Color.WHITE, listSel);
-        listStyle.background = listBg;
+            new com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle(pixelFont, Color.WHITE, Color.WHITE, 
+                skin.newDrawable("white", new Color(0.25f, 0.35f, 0.55f, 0.8f))
+            );
+        listStyle.background = skin.newDrawable("white", new Color(0.10f, 0.10f, 0.14f, 0.9f));
         skin.add("default", listStyle);
+
+        // Style pour le ScrollPane
+        ScrollPane.ScrollPaneStyle scrollPaneStyle = new ScrollPane.ScrollPaneStyle(
+            skin.newDrawable("white", new Color(0.10f, 0.10f, 0.14f, 0.9f)),
+            skin.newDrawable("white", new Color(0.40f, 0.40f, 0.50f, 1f)),
+            skin.newDrawable("white", new Color(0.40f, 0.40f, 0.50f, 1f)),
+            skin.newDrawable("white", new Color(0.20f, 0.20f, 0.26f, 1f)),
+            skin.newDrawable("white", new Color(0.20f, 0.20f, 0.26f, 1f))
+        );
+        skin.add("default", scrollPaneStyle);
 
         return skin;
     }
@@ -249,16 +230,11 @@ public class DialogScreen implements Screen {
         this.scrollToEnd = true;
     }
 
-    /** Scroll vers le bas, appliqué dans render() quand le layout est à jour. */
     private void applyScrollToBottom() {
         storyScrollPane.layout();
         storyScrollPane.setScrollY(storyScrollPane.getMaxY());
     }
 
-    /**
-     * Extrait la ligne INVENTAIRE: de la réponse du MJ et met à jour le panneau.
-     * On conserve l'arme/classe par défaut et on ajoute les artefacts trouvés.
-     */
     private String extractInventory(String generated) {
         String marker = "INVENTAIRE:";
         int idx = generated.toUpperCase().lastIndexOf(marker);
@@ -268,15 +244,8 @@ public class DialogScreen implements Screen {
         int endNl = invLine.indexOf('\n');
         if (endNl >= 0) invLine = invLine.substring(0, endNl).trim();
 
-        if (!invLine.isEmpty() && !invLine.equalsIgnoreCase("inchangé") && !invLine.equalsIgnoreCase("inchange")) {
-            for (String item : invLine.split("[,;]")) {
-                String t = item.trim();
-                if (!t.isEmpty() && !inventory.contains(t)) {
-                    inventory.add(t);
-                }
-            }
-            inventoryList.setItems(toArray(inventory));
-        }
+        updateDefaultInventory();
+        inventoryList.setItems(toArray(inventory));
         return generated.substring(0, idx).trim();
     }
 
@@ -285,7 +254,11 @@ public class DialogScreen implements Screen {
         String userInput = userInputField.getText().trim();
         if (userInput.isEmpty()) return;
 
-        detectHeroClass(userInput);
+        String heroClassDetected = detectHeroClass(userInput);
+        if (heroClassDetected != null) {
+            game.setHeroClass(heroClassDetected);
+            updateDefaultInventory();
+        }
 
         storyTextArea.appendText("\n\n> " + userInput + "\n");
         userInputField.setText("");
@@ -322,6 +295,21 @@ public class DialogScreen implements Screen {
                 Gdx.app.error("DialogScreen", "Erreur API IA", e);
             }
         }).start();
+    }
+
+    /**
+     * Détecte la classe du héros dans la saisie du joueur (ex: "mon héros est un sorcier").
+     */
+    private String detectHeroClass(String input) {
+        String lower = input.toLowerCase();
+        if (lower.contains("guerrier")) return "guerrier";
+        if (lower.contains("sorcier")) return "sorcier";
+        if (lower.contains("druide")) return "druide";
+        if (lower.contains("nain")) return "nain";
+        if (lower.contains("voleur")) return "voleur";
+        if (lower.contains("archer")) return "archer";
+        if (lower.contains("prêtre") || lower.contains("pretre")) return "prêtre";
+        return null;
     }
 
     private void replaceThinking() {
