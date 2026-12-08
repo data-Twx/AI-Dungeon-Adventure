@@ -9,21 +9,17 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Client IA du jeu.
+ * Client IA du jeu — 100 % LOCAL via Ollama.
  *
- * Priorité : serveur Ollama LOCAL (gratuit, aucune clé requise)
  *   - URL    : variable d'env OLLAMA_URL   (défaut http://localhost:11434)
- *   - Modèle : variable d'env OLLAMA_MODEL (défaut "mistral" — voir `ollama list`)
+ *   - Modèle : variable d'env OLLAMA_MODEL ; si non définie, le PREMIER modèle
+ *              disponible sur le serveur (GET /api/tags) est utilisé automatiquement.
  *
- * Fallback : API cloud Mistral si MISTRAL_API_KEY est définie
- *   - Modèle : mistral-small-latest
+ * Plus de fallback cloud : si Ollama ne répond pas ou si le modèle est introuvable,
+ * une erreur explicite est levée (plus de 402 Mistral silencieux).
  */
 public class MistralClient {
-    private static final String MISTRAL_API_URL = "https://api.mistral.ai/v1/chat/completions";
-    private static final String MISTRAL_MODEL = "mistral-small-latest";
-
     private static final String OLLAMA_URL = envOrDefault("OLLAMA_URL", "http://localhost:11434");
-    private static final String OLLAMA_MODEL = envOrDefault("OLLAMA_MODEL", "mistral");
 
     private static final String SYSTEM_PROMPT =
             "Tu es le maître du donjon d'un jeu d'aventure textuel (AI Dungeon). " +
@@ -32,26 +28,26 @@ public class MistralClient {
 
     private final OkHttpClient client;
     private final MediaType JSON = MediaType.get("application/json");
-    private final String mistralApiKey;
     private final List<JSONObject> history = new ArrayList<>();
-    private boolean useOllama;
+    private final String model;   // modèle Ollama réellement utilisé
+    private final String backend; // description pour l'UI, ex. "Ollama local · lfm3:latest"
 
     public MistralClient() {
-        this.mistralApiKey = System.getenv("MISTRAL_API_KEY");
         this.client = new OkHttpClient.Builder()
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(180, TimeUnit.SECONDS) // génération locale CPU potentiellement lente
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(300, TimeUnit.SECONDS) // génération locale CPU potentiellement lente
                 .writeTimeout(15, TimeUnit.SECONDS)
                 .build();
         history.add(new JSONObject().put("role", "system").put("content", SYSTEM_PROMPT));
 
-        // Sonde le serveur Ollama local ; sinon on exige la clé Mistral
-        this.useOllama = pingOllama();
-        if (!useOllama && (mistralApiKey == null || mistralApiKey.isEmpty())) {
-            throw new IllegalStateException(
-                    "Aucun serveur Ollama détecté sur " + OLLAMA_URL +
-                    " et MISTRAL_API_KEY non définie. Lancez `ollama serve` ou définissez MISTRAL_API_KEY.");
+        String configured = System.getenv("OLLAMA_MODEL");
+        if (configured != null && !configured.isEmpty()) {
+            this.model = configured;
+        } else {
+            // Auto-détection : premier modèle disponible sur le serveur
+            this.model = detectFirstModel();
         }
+        this.backend = "Ollama local (" + OLLAMA_URL + ") · modèle : " + model;
     }
 
     private static String envOrDefault(String name, String def) {
@@ -59,45 +55,46 @@ public class MistralClient {
         return (v == null || v.isEmpty()) ? def : v;
     }
 
-    /** Vérifie qu'un serveur Ollama répond (GET /api/tags). */
-    private boolean pingOllama() {
-        try {
-            Request request = new Request.Builder()
-                    .url(OLLAMA_URL + "/api/tags")
-                    .get()
-                    .build();
-            try (Response response = client.newCall(request).execute()) {
-                return response.isSuccessful();
+    /** GET /api/tags → renvoie le nom du premier modèle installé, ou lève une erreur claire. */
+    private String detectFirstModel() {
+        Request request = new Request.Builder()
+                .url(OLLAMA_URL + "/api/tags")
+                .get()
+                .build();
+        try (Response response = client.newCall(request).execute()) {
+            String body = response.body() != null ? response.body().string() : "";
+            if (!response.isSuccessful()) {
+                throw new IllegalStateException("Ollama répond mais avec une erreur " + response.code() + " : " + body);
             }
+            JSONArray models = new JSONObject(body).getJSONArray("models");
+            if (models.length() == 0) {
+                throw new IllegalStateException(
+                        "Aucun modèle installé sur Ollama (" + OLLAMA_URL + "). " +
+                        "Téléchargez-en un avec : ollama pull qwen3.5:4b");
+            }
+            return models.getJSONObject(0).getString("name");
         } catch (IOException e) {
-            return false;
+            throw new IllegalStateException(
+                    "Impossible de contacter Ollama sur " + OLLAMA_URL + " (" + e.getMessage() + "). " +
+                    "Vérifiez que le serveur tourne (`ollama serve`) et que OLLAMA_URL est correct.", e);
         }
+    }
+
+    /** Nom du backend actif (pour affichage dans l'UI). */
+    public String getBackendLabel() {
+        return backend;
     }
 
     /**
      * Génère la suite de l'histoire en conservant l'historique de la conversation.
-     * Essaie d'abord Ollama local, puis retombe sur Mistral cloud si la clé est disponible.
      * @param userInput Le choix/action du joueur.
      * @param maxTokens Nombre maximal de tokens à générer.
-     * @return Le texte généré par le modèle.
+     * @return Le texte généré par le modèle local.
      */
     public String generateStory(String userInput, int maxTokens) throws IOException {
         history.add(new JSONObject().put("role", "user").put("content", userInput));
         try {
-            String content;
-            if (useOllama) {
-                try {
-                    content = generateOllama(maxTokens);
-                } catch (IOException ollamaError) {
-                    if (mistralApiKey == null || mistralApiKey.isEmpty()) {
-                        throw ollamaError;
-                    }
-                    useOllama = false; // fallback cloud
-                    content = generateMistral(maxTokens);
-                }
-            } else {
-                content = generateMistral(maxTokens);
-            }
+            String content = generateOllama(maxTokens);
             history.add(new JSONObject().put("role", "assistant").put("content", content));
             return content;
         } catch (IOException e) {
@@ -116,7 +113,7 @@ public class MistralClient {
                 .put("temperature", 0.8);
 
         JSONObject body = new JSONObject()
-                .put("model", OLLAMA_MODEL)
+                .put("model", model)
                 .put("messages", new JSONArray(history))
                 .put("stream", false)
                 .put("options", options);
@@ -135,37 +132,10 @@ public class MistralClient {
             JSONObject json = new JSONObject(responseBody);
             if (json.has("error")) {
                 throw new IOException("Erreur Ollama : " + json.getString("error") +
-                        " (modèle '" + OLLAMA_MODEL + "' — vérifiez `ollama list` / la variable OLLAMA_MODEL)");
+                        " (modèle demandé : '" + model + "' — liste des modèles : `ollama list`, " +
+                        "ou définissez OLLAMA_MODEL)");
             }
             return json.getJSONObject("message").getString("content");
-        }
-    }
-
-    /** Appel API cloud Mistral (fallback). */
-    private String generateMistral(int maxTokens) throws IOException {
-        JSONObject body = new JSONObject()
-                .put("model", MISTRAL_MODEL)
-                .put("messages", new JSONArray(history))
-                .put("max_tokens", maxTokens)
-                .put("temperature", 0.8);
-
-        Request request = new Request.Builder()
-                .url(MISTRAL_API_URL)
-                .post(RequestBody.create(body.toString(), JSON))
-                .addHeader("Authorization", "Bearer " + mistralApiKey)
-                .addHeader("Content-Type", "application/json")
-                .build();
-
-        try (Response response = client.newCall(request).execute()) {
-            String responseBody = response.body() != null ? response.body().string() : "";
-            if (!response.isSuccessful()) {
-                throw new IOException("Erreur Mistral API : " + response.code() + " - " + responseBody);
-            }
-            JSONObject json = new JSONObject(responseBody);
-            return json.getJSONArray("choices")
-                    .getJSONObject(0)
-                    .getJSONObject("message")
-                    .getString("content");
         }
     }
 
