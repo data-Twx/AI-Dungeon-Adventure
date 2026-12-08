@@ -7,6 +7,10 @@ sourceSets {
         java {
             srcDirs = ['src']
         }
+        resources {
+            // Inclut les assets du module core dans le classpath desktop
+            srcDirs = ["../core/assets"]
+        }
     }
 }
 
