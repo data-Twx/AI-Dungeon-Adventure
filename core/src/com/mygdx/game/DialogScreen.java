@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 public class DialogScreen implements Screen {
@@ -84,6 +83,7 @@ public class DialogScreen implements Screen {
             public void changed(ChangeEvent event, Actor actor) {
                 if (generating) return;
                 mistralClient.resetHistory();
+                game.setHeroClass("");
                 storyTextArea.setText("Nouvelle partie ! Décrivez votre héros ou la scène de départ...");
                 inventory.clear();
                 inventoryList.setItems(toArray(inventory));
@@ -131,33 +131,66 @@ public class DialogScreen implements Screen {
 
         stage.addActor(table);
         Gdx.input.setInputProcessor(stage);
-        
-        // Initialisation de l'inventaire avec l'arme/class par défaut
+
+        // Initialisation de l'inventaire avec l'arme/classe par défaut
         updateDefaultInventory();
     }
 
     /**
-     * Met à jour l'inventaire avec l'arme/class par défaut du héros.
+     * Détecte la classe du héros à partir de la saisie du joueur.
+     */
+    private void detectHeroClass(String input) {
+        if (game.getHeroClass() != null && !game.getHeroClass().isEmpty()) return;
+        String lower = input.toLowerCase();
+        if (lower.contains("guerrier") || lower.contains("chevalier") || lower.contains("barbare")) {
+            game.setHeroClass("guerrier");
+        } else if (lower.contains("sorcier") || lower.contains("mage") || lower.contains("enchanteur")) {
+            game.setHeroClass("sorcier");
+        } else if (lower.contains("druide")) {
+            game.setHeroClass("druide");
+        } else if (lower.contains("nain")) {
+            game.setHeroClass("nain");
+        } else if (lower.contains("voleur") || lower.contains("assassin") || lower.contains("rôdeur") || lower.contains("rodeur")) {
+            game.setHeroClass("voleur");
+        } else if (lower.contains("archer") || lower.contains("ranger")) {
+            game.setHeroClass("archer");
+        } else if (lower.contains("prêtre") || lower.contains("pretre") || lower.contains("paladin") || lower.contains("clerc")) {
+            game.setHeroClass("prêtre");
+        }
+        updateDefaultInventory();
+    }
+
+    /**
+     * Met à jour l'inventaire avec l'arme/classe par défaut du héros.
      */
     private void updateDefaultInventory() {
         inventory.clear();
         String heroClass = game.getHeroClass();
-        if (heroClass != null) {
+        if (heroClass != null && !heroClass.isEmpty()) {
             switch (heroClass.toLowerCase()) {
                 case "guerrier":
-                    inventory.add("Épée du guerrier");
+                    inventory.add("⚔️ Épée du guerrier");
                     break;
                 case "sorcier":
-                    inventory.add("Sceptre du sorcier");
+                    inventory.add("🪄 Sceptre du sorcier");
                     break;
                 case "druide":
-                    inventory.add("Bâton du druide");
+                    inventory.add("🌿 Bâton du druide");
                     break;
                 case "nain":
-                    inventory.add("Hache du nain");
+                    inventory.add("🪓 Hache du nain");
+                    break;
+                case "voleur":
+                    inventory.add("🗡️ Dague du voleur");
+                    break;
+                case "archer":
+                    inventory.add("🏹 Arc de l'archer");
+                    break;
+                case "prêtre":
+                    inventory.add("✨ Masse du prêtre");
                     break;
                 default:
-                    inventory.add("Arme par défaut");
+                    inventory.add("✋ Mains nues");
             }
         }
         inventoryList.setItems(toArray(inventory));
@@ -224,7 +257,7 @@ public class DialogScreen implements Screen {
 
     /**
      * Extrait la ligne INVENTAIRE: de la réponse du MJ et met à jour le panneau.
-     * On n'ajoute que l'arme/class par défaut, et on prépare l'ajout futur d'artefacts.
+     * On conserve l'arme/classe par défaut et on ajoute les artefacts trouvés.
      */
     private String extractInventory(String generated) {
         String marker = "INVENTAIRE:";
@@ -235,17 +268,15 @@ public class DialogScreen implements Screen {
         int endNl = invLine.indexOf('\n');
         if (endNl >= 0) invLine = invLine.substring(0, endNl).trim();
 
-        // 👇 On ignore les objets aléatoires pour l'instant
-        // inventory.clear();
-        // for (String item : invLine.split("[,;]")) {
-        //     String t = item.trim();
-        //     if (!t.isEmpty()) inventory.add(t);
-        // }
-        
-        // 👇 On garde uniquement l'arme/class par défaut
-        updateDefaultInventory();
-
-        inventoryList.setItems(toArray(inventory));
+        if (!invLine.isEmpty() && !invLine.equalsIgnoreCase("inchangé") && !invLine.equalsIgnoreCase("inchange")) {
+            for (String item : invLine.split("[,;]")) {
+                String t = item.trim();
+                if (!t.isEmpty() && !inventory.contains(t)) {
+                    inventory.add(t);
+                }
+            }
+            inventoryList.setItems(toArray(inventory));
+        }
         return generated.substring(0, idx).trim();
     }
 
@@ -253,6 +284,8 @@ public class DialogScreen implements Screen {
         if (generating) return;
         String userInput = userInputField.getText().trim();
         if (userInput.isEmpty()) return;
+
+        detectHeroClass(userInput);
 
         storyTextArea.appendText("\n\n> " + userInput + "\n");
         userInputField.setText("");

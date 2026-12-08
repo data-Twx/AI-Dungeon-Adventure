@@ -6,6 +6,15 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
 public class MainGame extends Game {
     private SpriteBatch batch;
+    private String heroClass = "";
+
+    public String getHeroClass() {
+        return heroClass;
+    }
+
+    public void setHeroClass(String heroClass) {
+        this.heroClass = heroClass != null ? heroClass : "";
+    }
 
     @Override
     public void create() {
