@@ -32,6 +32,8 @@ public class DialogScreen implements Screen {
     private final Label backendLabel;
     private final MistralClient mistralClient;
     private boolean generating = false;
+    // Flag : le scroll vers le bas sera appliqué dans render(), après stage.act()
+    private boolean scrollToEnd = false;
 
     public DialogScreen(MainGame game) {
         this.game = game;
@@ -48,10 +50,10 @@ public class DialogScreen implements Screen {
         this.storyTextArea = new TextArea(initialText, skin);
         storyTextArea.setDisabled(true);
         storyTextArea.setPrefRows(15);
-        // Place le curseur à la fin pour que le texte initial soit entièrement visible
-        storyTextArea.setCursorPosition(initialText.length());
 
         this.storyScrollPane = new ScrollPane(storyTextArea);
+        // Le contenu dépasse toujours en hauteur : scroll vertical actif
+        storyScrollPane.setForceScroll(false, true);
 
         // Champ de texte pour l'entrée utilisateur
         this.userInputField = new TextField("", skin);
@@ -145,25 +147,21 @@ public class DialogScreen implements Screen {
         return skin;
     }
 
-    /** Fait défiler la zone d'histoire jusqu'en bas (la réponse la plus récente). */
+    /**
+     * Demande le défilement vers le bas. Le scroll effectif est réalisé dans render()
+     * (après stage.act) : c'est le seul endroit où le layout du ScrollPane est à jour,
+     * ce qui garantit que toute la réponse du MJ est visible.
+     */
     private void scrollToBottom() {
-        Gdx.app.postRunnable(() -> {
-            // Désactive le ScrollPane pour éviter les conflits de rafraîchissement
-            storyScrollPane.setScrollingDisabled(true, true);
-            // Force la mise à jour du curseur à la fin du texte
-            storyTextArea.setCursorPosition(storyTextArea.getText().length());
-            // Rafraîchit le texte du TextArea
-            String currentText = storyTextArea.getText();
-            storyTextArea.setText("");
-            storyTextArea.setText(currentText);
-            // Valide les changements dans le ScrollPane
-            storyScrollPane.validate();
-            storyScrollPane.layout();
-            // Définit le scroll à la position maximale (bas)
-            storyScrollPane.setScrollY(storyScrollPane.getMaxY());
-            // Réactive le ScrollPane
-            storyScrollPane.setScrollingDisabled(false, false);
-        });
+        scrollToEnd = true;
+    }
+
+    /** Applique réellement le scroll vers le bas, appelé depuis render(). */
+    private void applyScrollToBottom() {
+        storyTextArea.setCursorPosition(storyTextArea.getText().length());
+        storyScrollPane.validate();
+        storyScrollPane.layout();
+        storyScrollPane.setScrollY(storyScrollPane.getMaxY());
     }
 
     private void handleUserInput() {
@@ -247,6 +245,11 @@ public class DialogScreen implements Screen {
         Gdx.gl.glClearColor(BACKGROUND_COLOR.r, BACKGROUND_COLOR.g, BACKGROUND_COLOR.b, BACKGROUND_COLOR.a);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         stage.act(delta);
+        // Applique le scroll demandé APRÈS stage.act : le layout est alors à jour
+        if (scrollToEnd) {
+            scrollToEnd = false;
+            applyScrollToBottom();
+        }
         stage.draw();
     }
 
@@ -259,7 +262,7 @@ public class DialogScreen implements Screen {
     public void show() {
         Gdx.input.setInputProcessor(stage);
         // Au chargement, affiche la fin de la sauvegarde (là où l'histoire en est)
-        Gdx.app.postRunnable(this::scrollToBottom);
+        scrollToBottom();
     }
 
     @Override
