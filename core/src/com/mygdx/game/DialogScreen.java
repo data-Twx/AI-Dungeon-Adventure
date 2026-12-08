@@ -148,16 +148,21 @@ public class DialogScreen implements Screen {
     /** Fait défiler la zone d'histoire jusqu'en bas (la réponse la plus récente). */
     private void scrollToBottom() {
         Gdx.app.postRunnable(() -> {
-            // 1. Met à jour le curseur à la fin du texte
+            // Désactive le ScrollPane pour éviter les conflits de rafraîchissement
+            storyScrollPane.setScrollingDisabled(true, true);
+            // Force la mise à jour du curseur à la fin du texte
             storyTextArea.setCursorPosition(storyTextArea.getText().length());
-            // 2. Force la mise à jour du TextArea
-            storyTextArea.setText(storyTextArea.getText());
-            // 3. Valide les changements dans le ScrollPane
+            // Rafraîchit le texte du TextArea
+            String currentText = storyTextArea.getText();
+            storyTextArea.setText("");
+            storyTextArea.setText(currentText);
+            // Valide les changements dans le ScrollPane
             storyScrollPane.validate();
-            // 4. Définit le scroll à la position maximale (bas)
-            storyScrollPane.setScrollY(storyScrollPane.getMaxY());
-            // 5. Rafraîchit l'affichage
             storyScrollPane.layout();
+            // Définit le scroll à la position maximale (bas)
+            storyScrollPane.setScrollY(storyScrollPane.getMaxY());
+            // Réactive le ScrollPane
+            storyScrollPane.setScrollingDisabled(false, false);
         });
     }
 
