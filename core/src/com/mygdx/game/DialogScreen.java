@@ -143,7 +143,7 @@ public class DialogScreen implements Screen {
         setGenerating(true);
         storyTextArea.appendText("\n[Le maître du donjon réfléchit...]\n");
 
-        // Appel API en arrière-plan pour ne pas bloquer l'interface
+        // Appel IA en arrière-plan pour ne pas bloquer l'interface
         final String input = userInput;
         new Thread(() -> {
             try {
@@ -157,10 +157,10 @@ public class DialogScreen implements Screen {
             } catch (Exception e) {
                 Gdx.app.postRunnable(() -> {
                     replaceThinking();
-                    storyTextArea.appendText("\n[Erreur : impossible de générer l'histoire. Vérifiez MISTRAL_API_KEY.]\n");
+                    storyTextArea.appendText("\n[Erreur : impossible de générer l'histoire. Vérifiez qu'Ollama tourne en local (http://localhost:11434, modèle OLLAMA_MODEL) ou définissez MISTRAL_API_KEY.]\n");
                     setGenerating(false);
                 });
-                Gdx.app.error("DialogScreen", "Erreur Mistral API", e);
+                Gdx.app.error("DialogScreen", "Erreur API IA", e);
             }
         }).start();
     }
