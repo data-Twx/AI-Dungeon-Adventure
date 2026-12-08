@@ -10,16 +10,18 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Client IA du jeu — 100 % LOCAL via Ollama.
- *
+ * 
  *   - URL    : variable d'env OLLAMA_URL   (défaut http://localhost:11434)
- *   - Modèle : variable d'env OLLAMA_MODEL ; si non définie, le PREMIER modèle
- *              disponible sur le serveur (GET /api/tags) est utilisé automatiquement.
- *
+ *   - Modèle : **forcé à qwen3.5:4b** pour éviter les erreurs de modèle non adapté
+ *              au format /api/chat non-streaming.
+ * 
  * Plus de fallback cloud : si Ollama ne répond pas ou si le modèle est introuvable,
  * une erreur explicite est levée (plus de 402 Mistral silencieux).
  */
 public class MistralClient {
     private static final String OLLAMA_URL = envOrDefault("OLLAMA_URL", "http://localhost:11434");
+    // Modèle forcé pour garantir la compatibilité avec /api/chat non-streaming
+    private static final String OLLAMA_MODEL = "qwen3.5:4b";
 
     private static final String SYSTEM_PROMPT =
             "Tu es le maître du donjon d'un jeu d'aventure textuel (AI Dungeon). " +
@@ -29,8 +31,7 @@ public class MistralClient {
     private final OkHttpClient client;
     private final MediaType JSON = MediaType.get("application/json");
     private final List<JSONObject> history = new ArrayList<>();
-    private final String model;   // modèle Ollama réellement utilisé
-    private final String backend; // description pour l'UI, ex. "Ollama local · lfm3:latest"
+    private final String backend; // description pour l'UI
 
     public MistralClient() {
         this.client = new OkHttpClient.Builder()
@@ -39,45 +40,14 @@ public class MistralClient {
                 .writeTimeout(15, TimeUnit.SECONDS)
                 .build();
         history.add(new JSONObject().put("role", "system").put("content", SYSTEM_PROMPT));
-
-        String configured = System.getenv("OLLAMA_MODEL");
-        if (configured != null && !configured.isEmpty()) {
-            this.model = configured;
-        } else {
-            // Auto-détection : premier modèle disponible sur le serveur
-            this.model = detectFirstModel();
-        }
-        this.backend = "Ollama local (" + OLLAMA_URL + ") · modèle : " + model;
+        
+        // URL et modèle forcés pour éviter toute ambiguïté
+        this.backend = "Ollama local (" + OLLAMA_URL + ") · modèle : " + OLLAMA_MODEL;
     }
 
     private static String envOrDefault(String name, String def) {
         String v = System.getenv(name);
         return (v == null || v.isEmpty()) ? def : v;
-    }
-
-    /** GET /api/tags → renvoie le nom du premier modèle installé, ou lève une erreur claire. */
-    private String detectFirstModel() {
-        Request request = new Request.Builder()
-                .url(OLLAMA_URL + "/api/tags")
-                .get()
-                .build();
-        try (Response response = client.newCall(request).execute()) {
-            String body = response.body() != null ? response.body().string() : "";
-            if (!response.isSuccessful()) {
-                throw new IllegalStateException("Ollama répond mais avec une erreur " + response.code() + " : " + body);
-            }
-            JSONArray models = new JSONObject(body).getJSONArray("models");
-            if (models.length() == 0) {
-                throw new IllegalStateException(
-                        "Aucun modèle installé sur Ollama (" + OLLAMA_URL + "). " +
-                        "Téléchargez-en un avec : ollama pull qwen3.5:4b");
-            }
-            return models.getJSONObject(0).getString("name");
-        } catch (IOException e) {
-            throw new IllegalStateException(
-                    "Impossible de contacter Ollama sur " + OLLAMA_URL + " (" + e.getMessage() + "). " +
-                    "Vérifiez que le serveur tourne (`ollama serve`) et que OLLAMA_URL est correct.", e);
-        }
     }
 
     /** Nom du backend actif (pour affichage dans l'UI). */
@@ -98,7 +68,6 @@ public class MistralClient {
             history.add(new JSONObject().put("role", "assistant").put("content", content));
             return content;
         } catch (IOException e) {
-            // Retire le message utilisateur en cas d'échec pour éviter les doublons au réessai
             if (!history.isEmpty()) {
                 history.remove(history.size() - 1);
             }
@@ -113,7 +82,7 @@ public class MistralClient {
                 .put("temperature", 0.8);
 
         JSONObject body = new JSONObject()
-                .put("model", model)
+                .put("model", OLLAMA_MODEL) // modèle forcé
                 .put("messages", new JSONArray(history))
                 .put("stream", false)
                 .put("options", options);
@@ -135,8 +104,7 @@ public class MistralClient {
             JSONObject json = new JSONObject(responseBody);
             if (json.has("error")) {
                 throw new IOException("Erreur Ollama : " + json.getString("error") +
-                        " (modèle demandé : '" + model + "' — liste des modèles : `ollama list`, " +
-                        "ou définissez OLLAMA_MODEL)");
+                        " (modèle demandé : '" + OLLAMA_MODEL + "' — vérifiez que le modèle est installé via `ollama pull " + OLLAMA_MODEL + "`)");
             }
             String content = json.getJSONObject("message").getString("content");
             System.out.println("[MistralClient] content extrait : " + content.length() + " caractères.");
