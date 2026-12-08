@@ -120,12 +120,10 @@ public class DialogScreen implements Screen {
         textButtonStyle.fontColor = Color.WHITE;
         skin.add("default", textButtonStyle);
 
-        // Champ de saisie
+        // Champ de saisie — TextArea réutilise ce même style (TextField.TextFieldStyle),
+        // il n'existe pas de classe TextArea.TextAreaStyle dans libGDX.
         TextField.TextFieldStyle textFieldStyle = new TextField.TextFieldStyle(font, Color.WHITE, cursor, selection, fieldBg);
         skin.add("default", textFieldStyle);
-
-        // Zone de texte multi-lignes (reprend le style du champ)
-        skin.add("default", new TextArea.TextAreaStyle(textFieldStyle));
 
         // ScrollPane
         ScrollPane.ScrollPaneStyle scrollPaneStyle = new ScrollPane.ScrollPaneStyle();
