@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
+import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator.FreeTypeFontParameter;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
@@ -174,12 +175,18 @@ public class DialogScreen implements Screen {
         pixmap.dispose();
 
         // Charger les fonts depuis assets/fonts
+        FreeTypeFontParameter param = new FreeTypeFontParameter();
+        param.size = 16;
+        param.characters = FreeTypeFontGenerator.DEFAULT_CHARS;
         FreeTypeFontGenerator generator = new FreeTypeFontGenerator(Gdx.files.internal("assets/fonts/Roboto-Regular.ttf"));
-        BitmapFont font = generator.generateFont(16); // Taille pour le texte narratif
+        BitmapFont font = generator.generateFont(param); // Taille pour le texte narratif
         generator.dispose();
 
+        FreeTypeFontParameter paramPixel = new FreeTypeFontParameter();
+        paramPixel.size = 12;
+        paramPixel.characters = FreeTypeFontGenerator.DEFAULT_CHARS;
         FreeTypeFontGenerator generatorPixel = new FreeTypeFontGenerator(Gdx.files.internal("assets/fonts/PressStart2P.ttf"));
-        BitmapFont pixelFont = generatorPixel.generateFont(12); // Taille pour l'UI
+        BitmapFont pixelFont = generatorPixel.generateFont(paramPixel); // Taille pour l'UI
         generatorPixel.dispose();
 
         // Styles pour le texte narratif
@@ -207,7 +214,7 @@ public class DialogScreen implements Screen {
 
         // Style pour la liste d'inventaire
         com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle listStyle =
-            new com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle(pixelFont, Color.WHITE, Color.WHITE, 
+            new com.badlogic.gdx.scenes.scene2d.ui.List.ListStyle(pixelFont, Color.WHITE, Color.WHITE,
                 skin.newDrawable("white", new Color(0.25f, 0.35f, 0.55f, 0.8f))
             );
         listStyle.background = skin.newDrawable("white", new Color(0.10f, 0.10f, 0.14f, 0.9f));
