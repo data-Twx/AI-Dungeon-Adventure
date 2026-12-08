@@ -97,8 +97,12 @@ public class MistralClient {
             String responseBody = response.body() != null ? response.body().string() : "";
 
             // LOG DÉTAILLÉ : Affiche la réponse brute complète pour diagnostic
+            System.out.println("[MistralClient DEBUG] ===== RÉPONSE BRUTE COMPLÈTE =====");
             System.out.println("[MistralClient DEBUG] Code HTTP : " + response.code());
             System.out.println("[MistralClient DEBUG] Longueur réponse brute : " + responseBody.length() + " caractères");
+            System.out.println("[MistralClient DEBUG] Réponse complète:");
+            System.out.println(responseBody);
+            System.out.println("[MistralClient DEBUG] ===== FIN RÉPONSE BRUTE =====");
 
             if (!response.isSuccessful()) {
                 throw new IOException("Erreur Ollama (" + OLLAMA_URL + ") : " + response.code() + " - " + responseBody);
@@ -118,12 +122,12 @@ public class MistralClient {
 
             // --- LOGIQUE DE RÉCUPÉRATION DU CONTENU POUR lfm3 ---
             String content = "";
-            if (message.has("content")) {
+            if (message.has("content") && !message.getString("content").isEmpty()) {
                 content = message.getString("content");
-            } else if (message.has("response")) {
+            } else if (message.has("response") && !message.getString("response").isEmpty()) {
                 content = message.getString("response");
                 System.out.println("[MistralClient DEBUG] Clé 'content' vide, utilisation de 'response' (" + content.length() + " caractères).");
-            } else if (message.has("thinking")) {
+            } else if (message.has("thinking") && !message.getString("thinking").isEmpty()) {
                 content = message.getString("thinking");
                 System.out.println("[MistralClient DEBUG] Clés 'content' et 'response' vides, utilisation de 'thinking' (" + content.length() + " caractères).");
             } else {
