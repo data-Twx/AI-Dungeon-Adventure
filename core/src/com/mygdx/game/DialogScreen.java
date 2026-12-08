@@ -28,6 +28,7 @@ public class DialogScreen implements Screen {
     private final TextArea storyTextArea;
     private final TextField userInputField;
     private final TextButton submitButton;
+    private final Label backendLabel;
     private final MistralClient mistralClient;
     private boolean generating = false;
 
@@ -72,11 +73,16 @@ public class DialogScreen implements Screen {
             }
         });
 
+        // Label indiquant le backend IA réellement utilisé (évite toute confusion Ollama/Mistral)
+        this.backendLabel = new Label(mistralClient.getBackendLabel(), skin);
+        backendLabel.setColor(new Color(0.55f, 0.85f, 0.55f, 1f));
+
         // Mise en page
         Table table = new Table();
         table.setFillParent(true);
         table.center();
-        table.add(new Label("Histoire Interactive", skin, "title")).colspan(3).padBottom(20).row();
+        table.add(new Label("Histoire Interactive", skin, "title")).colspan(3).padBottom(10).row();
+        table.add(backendLabel).colspan(3).padBottom(15).row();
         table.add(new ScrollPane(storyTextArea)).width(600).height(300).colspan(3).padBottom(20).row();
         table.add(userInputField).width(400).padRight(10);
         table.add(submitButton).padRight(10);
@@ -155,9 +161,13 @@ public class DialogScreen implements Screen {
                     saveStory();
                 });
             } catch (Exception e) {
+                String msg = e.getMessage() != null ? e.getMessage() : e.toString();
+                // Tronque le message d'erreur pour qu'il reste lisible dans la zone de texte
+                if (msg.length() > 400) msg = msg.substring(0, 400) + "...";
+                final String errorMsg = msg;
                 Gdx.app.postRunnable(() -> {
                     replaceThinking();
-                    storyTextArea.appendText("\n[Erreur : impossible de générer l'histoire. Vérifiez qu'Ollama tourne en local (http://localhost:11434, modèle OLLAMA_MODEL) ou définissez MISTRAL_API_KEY.]\n");
+                    storyTextArea.appendText("\n[Erreur IA : " + errorMsg + "]\n");
                     setGenerating(false);
                 });
                 Gdx.app.error("DialogScreen", "Erreur API IA", e);
