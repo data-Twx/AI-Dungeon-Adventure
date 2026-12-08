@@ -40,6 +40,11 @@ tasks.register('runWebServer', JavaExec) {
     mainClass = 'com.mygdx.game.WebServer'
 }
 
+// Correction : gestion des doublons dans la tâche processResources
+tasks.processResources {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(17)
