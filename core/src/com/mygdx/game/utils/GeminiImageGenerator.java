@@ -16,8 +16,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * Génère des images dynamiques via l'API Google Imagen (Gemini API).
  * La clé est lue dans le fichier api.cfg (propriété GEMINI_API_KEY),
- * à la racine du répertoire de travail. Fallback sur la variable
- * d'environnement GEMINI_API_KEY si api.cfg est absent.
+ * recherché à la racine du projet (répertoire de travail, desktop/, ou racine).
+ * Fallback sur la variable d'environnement GEMINI_API_KEY si api.cfg est absent.
  *
  * Endpoint utilisé : models/imagen-3.0-generate-002:predict
  * (l'API generateContent de Gemini ne génère pas d'images, Imagen oui).
@@ -37,25 +37,30 @@ public class GeminiImageGenerator {
     }
 
     private static String getApiKey() {
-        // 1) Fichier api.cfg à la racine du répertoire de travail
-        FileHandle cfg = Gdx.files.local("api.cfg");
-        if (cfg.exists()) {
-            try {
-                Properties props = new Properties();
-                props.load(cfg.read());
-                String key = props.getProperty("GEMINI_API_KEY");
-                if (key != null && !key.isBlank() && !key.contains("ta_cle")) {
-                    return key.trim();
+        // 1) Fichier api.cfg : on essaie plusieurs emplacements car le répertoire
+        //    de travail de l'app desktop peut être le dossier desktop/ ou la racine.
+        String[] candidates = {"api.cfg", "../api.cfg", "core/api.cfg", "../core/api.cfg"};
+        for (String path : candidates) {
+            FileHandle cfg = Gdx.files.local(path);
+            if (cfg.exists()) {
+                try {
+                    Properties props = new Properties();
+                    props.load(cfg.read());
+                    String key = props.getProperty("GEMINI_API_KEY");
+                    if (key != null && !key.isBlank() && !key.contains("ta_cle")) {
+                        Gdx.app.log("GeminiImageGenerator", "Clé API lue depuis " + cfg.file().getAbsolutePath());
+                        return key.trim();
+                    }
+                } catch (IOException e) {
+                    Gdx.app.error("GeminiImageGenerator", "Impossible de lire " + path, e);
                 }
-            } catch (IOException e) {
-                Gdx.app.error("GeminiImageGenerator", "Impossible de lire api.cfg", e);
             }
         }
         // 2) Fallback : variable d'environnement
         String key = System.getenv("GEMINI_API_KEY");
         if (key == null || key.isBlank()) {
             Gdx.app.error("GeminiImageGenerator",
-                    "Clé API introuvable : créez un fichier api.cfg avec GEMINI_API_KEY=... (voir api.cfg.example)");
+                    "Clé API introuvable : créez un fichier api.cfg avec GEMINI_API_KEY=... à la racine du projet (voir api.cfg.example)");
         }
         return key;
     }
