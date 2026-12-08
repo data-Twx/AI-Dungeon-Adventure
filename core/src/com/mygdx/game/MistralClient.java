@@ -10,18 +10,18 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Client IA du jeu — 100 % LOCAL via Ollama.
- * 
+ *
  *   - URL    : variable d'env OLLAMA_URL   (défaut http://localhost:11434)
- *   - Modèle : **forcé à qwen3.5:4b** pour éviter les erreurs de modèle non adapté
+ *   - Modèle : **forcé à lfm3** pour éviter les erreurs de modèle non adapté
  *              au format /api/chat non-streaming.
- * 
+ *
  * Plus de fallback cloud : si Ollama ne répond pas ou si le modèle est introuvable,
  * une erreur explicite est levée (plus de 402 Mistral silencieux).
  */
 public class MistralClient {
     private static final String OLLAMA_URL = envOrDefault("OLLAMA_URL", "http://localhost:11434");
     // Modèle forcé pour garantir la compatibilité avec /api/chat non-streaming
-    private static final String OLLAMA_MODEL = "qwen3.5:4b";
+    private static final String OLLAMA_MODEL = "lfm3";
 
     private static final String SYSTEM_PROMPT =
             "Tu es le maître du donjon d'un jeu d'aventure textuel (AI Dungeon). " +
@@ -95,7 +95,7 @@ public class MistralClient {
 
         try (Response response = client.newCall(request).execute()) {
             String responseBody = response.body() != null ? response.body().string() : "";
-            
+
             // LOG DÉTAILLÉ : Affiche la réponse brute complète pour diagnostic
             System.out.println("[MistralClient DEBUG] Code HTTP : " + response.code());
             System.out.println("[MistralClient DEBUG] Longueur réponse brute : " + responseBody.length() + " caractères");
@@ -111,24 +111,28 @@ public class MistralClient {
                         " (modèle demandé : '" + OLLAMA_MODEL + "' — vérifiez que le modèle est installé via `ollama pull " + OLLAMA_MODEL + "`)");
             }
 
-            // --- LOGIQUE DE RÉCUPÉRATION DU CONTENU ---
+            // Vérifie la présence de la clé "message" et de "content"
             if (!json.has("message")) {
                 throw new IOException("Réponse Ollama invalide : clé 'message' manquante. Réponse : " + responseBody);
             }
             JSONObject message = json.getJSONObject("message");
             String content = message.optString("content", "");
-            String thinking = message.optString("thinking", "");
 
-            // Si 'content' est vide, on prend 'thinking' (compatible avec qwen3.5:4b)
-            if (content.isEmpty() && !thinking.isEmpty()) {
-                System.out.println("[MistralClient DEBUG] Champ 'content' vide, utilisation de 'thinking' (" + thinking.length() + " caractères).");
-                content = thinking;
-            } else if (content.isEmpty()) {
-                System.out.println("[MistralClient DEBUG] Champs 'content' et 'thinking' vides !");
-                content = "Désolé, je n'ai pas pu générer de réponse.";
+            // --- LOGIQUE DE RÉCUPÉRATION DU CONTENU POUR lfm3 ---
+            if (content.isEmpty()) {
+                // Certains modèles comme lfm3 utilisent 'response' à la place de 'content'
+                if (message.has("response")) {
+                    content = message.getString("response");
+                    System.out.println("[MistralClient DEBUG] Clé 'content' vide, utilisation de 'response' (" + content.length() + " caractères).");
+                } else {
+                    // Si vraiment rien, on log l'erreur
+                    System.out.println("[MistralClient DEBUG] Champs 'content' et 'response' vides !");
+                    content = "Désolé, je n'ai pas pu générer de réponse.";
+                }
             }
 
             System.out.println("[MistralClient DEBUG] Contenu extrait : " + content.length() + " caractères.");
+            System.out.println("[MistralClient DEBUG] Aperçu du contenu : " + (content.length() > 50 ? content.substring(0, 50) + "..." : content));
             return content;
         }
     }
