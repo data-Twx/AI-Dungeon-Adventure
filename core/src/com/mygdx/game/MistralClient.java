@@ -9,11 +9,12 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Client IA du jeu — 100 % LOCAL via Ollama (modèle lfm3, think désactivé).
+ * Client IA du jeu — 100 % LOCAL via Ollama (modèle lfm3-jdr fine-tuné JDR, think désactivé).
  */
 public class MistralClient {
     private static final String OLLAMA_URL = envOrDefault("OLLAMA_URL", "http://localhost:11434");
-    private static final String OLLAMA_MODEL = envOrDefault("OLLAMA_MODEL", "lfm3");
+    // Modèle fine-tuné pour le JDR (GGUF importé dans Ollama sous le nom "lfm3-jdr")
+    private static final String OLLAMA_MODEL = envOrDefault("OLLAMA_MODEL", "lfm3-jdr");
 
     private static final String SYSTEM_PROMPT =
             "Tu es le maître du donjon d'un jeu d'aventure textuel (AI Dungeon). " +
@@ -68,7 +69,7 @@ public class MistralClient {
                 .put("model", OLLAMA_MODEL)
                 .put("messages", new JSONArray(history))
                 .put("stream", false)
-                .put("think", false) // désactive le raisonnement interne de lfm3 : réponse directe dans "content"
+                .put("think", false) // désactive le raisonnement interne : réponse directe dans "content"
                 .put("options", options);
 
         Request request = new Request.Builder()
@@ -87,16 +88,30 @@ public class MistralClient {
                 throw new IOException("Erreur Ollama : " + json.getString("error"));
             }
             JSONObject message = json.getJSONObject("message");
-            String content = "";
+            String content;
             if (message.has("content") && !message.getString("content").isEmpty()) {
                 content = message.getString("content");
             } else if (message.has("thinking") && !message.getString("thinking").isEmpty()) {
-                content = message.getString("thinking");
+                // filet de sécurité : on nettoie le raisonnement s'il fuite dans "thinking"
+                content = stripThinking(message.getString("thinking"));
             } else {
                 content = "Désolé, je n'ai pas pu générer de réponse.";
             }
             return content.trim();
         }
+    }
+
+    /**
+     * Retire un éventuel bloc de raisonnement interne qui aurait fuité dans la réponse.
+     */
+    private static String stripThinking(String text) {
+        String t = text.trim();
+        // Coupe tout ce qui précède la première vraie phrase narrative si le texte commence par une méta-analyse
+        int nl = t.indexOf('\n');
+        if (nl > 0 && nl < 200 && (t.substring(0, nl).contains("utilisateur") || t.substring(0, nl).contains(" dois "))) {
+            t = t.substring(nl + 1).trim();
+        }
+        return t.isEmpty() ? "Désolé, je n'ai pas pu générer de réponse." : t;
     }
 
     public void resetHistory() {
