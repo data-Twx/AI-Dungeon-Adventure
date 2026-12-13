@@ -1,3 +1,5 @@
 # Clés API locales — NE PAS COMMITTER (voir .gitignore)
 # Format : CLE=valeur
 GEMINI_API_KEY=ta_cle_api_ici
+GROQ_API_KEY=ta_cle_groq_ici
+XAI_API_KEY=ta_cle_xai_ici
