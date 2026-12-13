@@ -17,6 +17,7 @@ import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import com.mygdx.game.utils.GeminiImageGenerator;
 import java.io.IOException;
@@ -40,12 +41,13 @@ public class DialogScreen implements Screen {
     private final ScrollPane storyScrollPane;
     private final Table choicePanel;
     private final TextField userInputField;
+    private final TextButton actionsButton;
     private final TextButton submitButton;
     private final Label backendLabel;
     private final MistralClient mistralClient;
-    private final com.badlogic.gdx.scenes.scene2d.ui.List<String> inventoryList;
     private final ArrayList<String> inventory = new ArrayList<>();
     private final ArrayList<String> availableChoices = new ArrayList<>();
+    private final Table inventoryItemsTable;
     private final Image sceneImage;
     private Texture sceneTexture;
     private Table contextMenu;
@@ -72,21 +74,21 @@ public class DialogScreen implements Screen {
         storyScrollPane.setFadeScrollBars(false);
         storyScrollPane.setScrollingDisabled(false, false);
         storyScrollPane.setOverscroll(false, false);
-        storyScrollPane.addListener(new InputListener() {
-            @Override
-            public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
-                if (button == Input.Buttons.RIGHT) {
-                    showContextMenu(event.getStageX(), event.getStageY());
-                    return true;
-                }
-                return false;
-            }
-        });
         this.choicePanel = new Table();
         choicePanel.setVisible(false);
 
         this.userInputField = new TextField("", skin);
         userInputField.setMessageText("Entrez votre choix ou une action... (Entrée pour envoyer)");
+
+        this.actionsButton = new TextButton("Actions", skin);
+        actionsButton.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                Vector2 menuPosition = actionsButton.localToStageCoordinates(
+                        new Vector2(actionsButton.getWidth() / 2f, actionsButton.getHeight()));
+                showContextMenu(menuPosition.x, menuPosition.y);
+            }
+        });
 
         this.submitButton = new TextButton("Soumettre", skin);
         submitButton.addListener(new ChangeListener() {
@@ -105,7 +107,7 @@ public class DialogScreen implements Screen {
                 storyTextArea.setText("Nouvelle partie ! Décrivez votre héros ou la scène de départ...");
                 clearChoices();
                 inventory.clear();
-                inventoryList.setItems(toArray(inventory));
+                refreshInventory();
                 clearSceneImage();
                 saveStory();
                 requestScrollToBottom();
@@ -128,6 +130,12 @@ public class DialogScreen implements Screen {
 
             @Override
             public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                if (button == Input.Buttons.RIGHT
+                        && (contextMenu == null || !contextMenu.isAscendantOf(event.getTarget()))) {
+                    showContextMenu(event.getStageX(), event.getStageY());
+                    event.stop();
+                    return true;
+                }
                 if (contextMenu != null && !contextMenu.isAscendantOf(event.getTarget())) {
                     dismissContextMenu();
                 }
@@ -138,9 +146,8 @@ public class DialogScreen implements Screen {
         this.backendLabel = new Label(mistralClient.getBackendLabel(), skin);
         backendLabel.setColor(new Color(0.55f, 0.85f, 0.55f, 1f));
 
-        this.inventoryList = new com.badlogic.gdx.scenes.scene2d.ui.List<>(skin);
-        inventoryList.setItems(toArray(inventory));
-        ScrollPane inventoryScroll = new ScrollPane(inventoryList, skin);
+        this.inventoryItemsTable = new Table();
+        ScrollPane inventoryScroll = new ScrollPane(inventoryItemsTable, skin);
         inventoryScroll.setFadeScrollBars(false);
         inventoryScroll.setScrollingDisabled(true, false);
 
@@ -159,12 +166,16 @@ public class DialogScreen implements Screen {
         storyColumn.add(choicePanel).width(720).padTop(6).fillX().row();
         table.add(storyColumn).padRight(15).padBottom(20);
         Table side = new Table();
-        side.add(new Label("🎒 Inventaire", skin)).padBottom(8).row();
-        side.add(inventoryScroll).width(190).height(300);
+        side.add(new Label("Inventaire", skin, "title")).padBottom(5).row();
+        Label inventoryHint = new Label("Clique sur un objet pour choisir de l'utiliser.", skin);
+        inventoryHint.setWrap(true);
+        side.add(inventoryHint).width(250).padBottom(8).row();
+        side.add(inventoryScroll).width(250).height(260);
         table.add(side).colspan(3).padBottom(20).row();
-        table.add(userInputField).width(500).padRight(10);
-        table.add(submitButton).padRight(10);
-        table.add(resetButton).colspan(2);
+        table.add(userInputField).width(760).height(56).padRight(10);
+        table.add(actionsButton).width(145).height(56).padRight(10);
+        table.add(submitButton).width(145).height(56).padRight(10);
+        table.add(resetButton).width(180).height(56);
 
         stage.addActor(table);
         Gdx.input.setInputProcessor(stage);
@@ -173,40 +184,61 @@ public class DialogScreen implements Screen {
     }
 
     private void updateDefaultInventory() {
-        inventory.clear();
         String heroClass = game.getHeroClass();
         if (heroClass != null) {
+            String starterItem;
             switch (heroClass.toLowerCase()) {
                 case "guerrier":
-                    inventory.add("Épée du guerrier");
+                    starterItem = "Épée du guerrier";
                     break;
                 case "sorcier":
-                    inventory.add("Sceptre du sorcier");
+                    starterItem = "Sceptre du sorcier";
                     break;
                 case "druide":
-                    inventory.add("Bâton du druide");
+                    starterItem = "Bâton du druide";
                     break;
                 case "nain":
-                    inventory.add("Hache du nain");
+                    starterItem = "Hache du nain";
                     break;
                 case "voleur":
-                    inventory.add("Dagues du voleur");
+                    starterItem = "Dagues du voleur";
                     break;
                 case "archer":
-                    inventory.add("Arc de l'archer");
+                    starterItem = "Arc de l'archer";
                     break;
                 case "prêtre":
-                    inventory.add("Bâton sacré du prêtre");
+                    starterItem = "Bâton sacré du prêtre";
                     break;
                 default:
-                    inventory.add("Arme par défaut");
+                    starterItem = "Arme par défaut";
+            }
+            if (!inventory.contains(starterItem)) {
+                inventory.add(starterItem);
             }
         }
-        inventoryList.setItems(toArray(inventory));
+        refreshInventory();
     }
 
-    private static String[] toArray(List<String> list) {
-        return list.toArray(new String[0]);
+    private void refreshInventory() {
+        inventoryItemsTable.clearChildren();
+        if (inventory.isEmpty()) {
+            inventoryItemsTable.add(new Label("Aucun objet pour le moment.", skin))
+                    .width(240).left().padTop(8);
+            return;
+        }
+        for (String item : inventory) {
+            TextButton itemButton = new TextButton("Utiliser : " + item, skin);
+            itemButton.getLabel().setWrap(true);
+            itemButton.addListener(new ChangeListener() {
+                @Override
+                public void changed(ChangeEvent event, Actor actor) {
+                    if (generating) return;
+                    userInputField.setText("J'utilise " + item + " dans cette situation.");
+                    handleUserInput();
+                }
+            });
+            inventoryItemsTable.add(itemButton).width(240).height(44).fillX().padBottom(5).row();
+        }
     }
 
     private void showContextMenu(float stageX, float stageY) {
@@ -402,7 +434,7 @@ public class DialogScreen implements Screen {
         List<String> updatedInventory = parseInventoryItems(invLine, inventory);
         inventory.clear();
         inventory.addAll(updatedInventory);
-        inventoryList.setItems(toArray(inventory));
+        refreshInventory();
         return generated.substring(0, idx).trim();
     }
 
@@ -583,7 +615,11 @@ public class DialogScreen implements Screen {
     private void setGenerating(boolean on) {
         this.generating = on;
         submitButton.setDisabled(on);
+        actionsButton.setDisabled(on);
         userInputField.setDisabled(on);
+        if (on) {
+            dismissContextMenu();
+        }
     }
 
     private void saveStory() {

@@ -51,6 +51,8 @@ curl -X POST "http://localhost:8080/reset"
 - **Mode textuel graphique** (libGDX) : zone de narration, champ de saisie, bouton Soumettre
 - **Appels Ollama asynchrones** : l'interface ne freeze pas pendant la génération
 - **Historique de conversation** : le modèle garde le contexte de toute la partie
+- **Actions proposées par le maître du jeu** : choix accessibles via le bouton Actions ou clic droit
+- **Inventaire interactif** : chaque objet peut être utilisé individuellement à la décision du joueur
 - **Sauvegarde automatique** de la partie dans `save_story.txt` + bouton « Nouvelle partie »
 - **Serveur web intégré** NanoHTTPD avec API REST
 - Couche optionnelle (désactivée par défaut) : crédits Solidity / NFT Ethereum

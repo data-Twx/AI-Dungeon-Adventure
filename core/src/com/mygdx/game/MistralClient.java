@@ -22,6 +22,9 @@ public class MistralClient {
             "Raconte l'histoire à la deuxième personne, de façon immersive et concise (150-250 mots). " +
             "Termine chaque réponse par 2 ou 3 choix d'action possibles, chacun sur sa propre ligne et numéroté " +
             "exactement ainsi : 1. ..., 2. ..., 3. ... (le troisième est facultatif). " +
+            "Le joueur décide quand utiliser les objets. N'en utilise aucun à sa place. Ajoute à l'inventaire " +
+            "les objets réellement collectés et retire seulement ceux qui sont consommés, perdus ou détruits. " +
+            "Quand le joueur choisit un objet, résous son usage selon la situation et raconte le résultat. " +
             "Enfin, sur la toute dernière ligne, écris exactement : INVENTAIRE: <liste des objets/sorts/potions " +
             "que possède le héros, séparés par des virgules — ou 'inchangé' s'il n'y a pas de changement>.";
 
