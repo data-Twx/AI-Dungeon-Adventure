@@ -17,7 +17,6 @@ import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
-import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import com.mygdx.game.utils.GeminiImageGenerator;
 import java.io.IOException;
@@ -25,16 +24,21 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class DialogScreen implements Screen {
     private static final Path SAVE_FILE = Path.of("save_story.txt");
     private static final Color BACKGROUND_COLOR = new Color(0.08f, 0.08f, 0.12f, 1f);
+    private static final Pattern CHOICE_LINE = Pattern.compile("^\\s*(?:\\d+[.)]|[-*•])\\s+(.+?)\\s*$");
 
     private final Stage stage;
     private final Skin skin;
     private final MainGame game;
     private final TextArea storyTextArea;
     private final ScrollPane storyScrollPane;
+    private final Table choicePanel;
     private final TextField userInputField;
     private final TextButton submitButton;
     private final Label backendLabel;
@@ -43,6 +47,7 @@ public class DialogScreen implements Screen {
     private final ArrayList<String> inventory = new ArrayList<>();
     private final Image sceneImage;
     private Texture sceneTexture;
+    private Table contextMenu;
     private boolean generating = false;
     private boolean scrollToEnd = false;
 
@@ -66,6 +71,18 @@ public class DialogScreen implements Screen {
         storyScrollPane.setFadeScrollBars(false);
         storyScrollPane.setScrollingDisabled(false, false);
         storyScrollPane.setOverscroll(false, false);
+        storyScrollPane.addListener(new InputListener() {
+            @Override
+            public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                if (button == Input.Buttons.RIGHT) {
+                    showContextMenu(event.getStageX(), event.getStageY());
+                    return true;
+                }
+                return false;
+            }
+        });
+        this.choicePanel = new Table();
+        choicePanel.setVisible(false);
 
         this.userInputField = new TextField("", skin);
         userInputField.setMessageText("Entrez votre choix ou une action... (Entrée pour envoyer)");
@@ -85,6 +102,7 @@ public class DialogScreen implements Screen {
                 if (generating) return;
                 mistralClient.resetHistory();
                 storyTextArea.setText("Nouvelle partie ! Décrivez votre héros ou la scène de départ...");
+                clearChoices();
                 inventory.clear();
                 inventoryList.setItems(toArray(inventory));
                 clearSceneImage();
@@ -96,9 +114,21 @@ public class DialogScreen implements Screen {
         stage.addListener(new InputListener() {
             @Override
             public boolean keyDown(InputEvent event, int keycode) {
+                if (keycode == Input.Keys.ESCAPE && contextMenu != null) {
+                    dismissContextMenu();
+                    return true;
+                }
                 if (keycode == Input.Keys.ENTER || keycode == Input.Keys.NUMPAD_ENTER) {
                     handleUserInput();
                     return true;
+                }
+                return false;
+            }
+
+            @Override
+            public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                if (contextMenu != null && !contextMenu.isAscendantOf(event.getTarget())) {
+                    dismissContextMenu();
                 }
                 return false;
             }
@@ -123,7 +153,10 @@ public class DialogScreen implements Screen {
         table.add(new Label("Histoire Interactive", skin, "title")).colspan(4).padBottom(10).row();
         table.add(backendLabel).colspan(4).padBottom(15).row();
         table.add(sceneImage).width(720).height(270).padBottom(10).row();
-        table.add(storyScrollPane).width(720).height(300).padRight(15).padBottom(20);
+        Table storyColumn = new Table();
+        storyColumn.add(storyScrollPane).width(720).height(220).row();
+        storyColumn.add(choicePanel).width(720).padTop(6).fillX().row();
+        table.add(storyColumn).padRight(15).padBottom(20);
         Table side = new Table();
         side.add(new Label("🎒 Inventaire", skin)).padBottom(8).row();
         side.add(inventoryScroll).width(190).height(300);
@@ -173,6 +206,81 @@ public class DialogScreen implements Screen {
 
     private static String[] toArray(List<String> list) {
         return list.toArray(new String[0]);
+    }
+
+    private void showContextMenu(float stageX, float stageY) {
+        dismissContextMenu();
+
+        contextMenu = new Table();
+        contextMenu.setBackground(skin.newDrawable("white", new Color(0.10f, 0.10f, 0.14f, 0.98f)));
+        contextMenu.pad(12);
+        contextMenu.add(new Label("À toi de jouer !", skin, "title")).left().padBottom(4).row();
+        contextMenu.add(new Label("Choisis une action à tenter", skin)).left().padBottom(8).row();
+
+        addContextAction(contextMenu, "Observer les alentours", "J'observe attentivement les alentours.");
+        addContextAction(contextMenu, "Explorer plus loin", "J'explore les environs avec prudence.");
+        addContextAction(contextMenu, "Parler à quelqu'un", "Je cherche quelqu'un à qui parler.");
+        addContextAction(contextMenu, "Consulter l'inventaire", "Je vérifie ce que je possède.");
+
+        Label hint = new Label("Clic droit pour ouvrir · Échap pour fermer", skin);
+        contextMenu.add(hint).left().padTop(7);
+
+        contextMenu.pack();
+        float x = Math.max(0, Math.min(stageX, stage.getViewport().getWorldWidth() - contextMenu.getWidth()));
+        float y = Math.max(0, Math.min(stageY, stage.getViewport().getWorldHeight() - contextMenu.getHeight()));
+        contextMenu.setPosition(x, y);
+        stage.addActor(contextMenu);
+    }
+
+    private void addContextAction(Table menu, String label, String prompt) {
+        TextButton action = new TextButton(label, skin);
+        action.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                userInputField.setText(prompt);
+                userInputField.setCursorPosition(prompt.length());
+                stage.setKeyboardFocus(userInputField);
+                dismissContextMenu();
+            }
+        });
+        menu.add(action).width(260).height(36).fillX().padBottom(4).row();
+    }
+
+    private void dismissContextMenu() {
+        if (contextMenu != null) {
+            contextMenu.remove();
+            contextMenu = null;
+        }
+    }
+
+    private void updateChoices(List<String> choices) {
+        choicePanel.clearChildren();
+        if (choices.isEmpty()) {
+            choicePanel.setVisible(false);
+            return;
+        }
+
+        choicePanel.setVisible(true);
+        choicePanel.add(new Label("Choisis la suite de ton aventure :", skin, "title"))
+                .left().padBottom(5).row();
+        for (String choice : choices) {
+            TextButton button = new TextButton(choice, skin);
+            button.getLabel().setWrap(true);
+            button.addListener(new ChangeListener() {
+                @Override
+                public void changed(ChangeEvent event, Actor actor) {
+                    if (generating) return;
+                    userInputField.setText(choice);
+                    handleUserInput();
+                }
+            });
+            choicePanel.add(button).width(720).height(42).fillX().padBottom(4).row();
+        }
+    }
+
+    private void clearChoices() {
+        choicePanel.clearChildren();
+        choicePanel.setVisible(false);
     }
 
     private static Skin buildSkin() {
@@ -253,16 +361,79 @@ public class DialogScreen implements Screen {
 
     private String extractInventory(String generated) {
         String marker = "INVENTAIRE:";
-        int idx = generated.toUpperCase().lastIndexOf(marker);
+        int idx = generated.toUpperCase(Locale.ROOT).lastIndexOf(marker);
         if (idx < 0) return generated;
 
         String invLine = generated.substring(idx + marker.length()).trim();
         int endNl = invLine.indexOf('\n');
         if (endNl >= 0) invLine = invLine.substring(0, endNl).trim();
 
-        updateDefaultInventory();
+        List<String> updatedInventory = parseInventoryItems(invLine, inventory);
+        inventory.clear();
+        inventory.addAll(updatedInventory);
         inventoryList.setItems(toArray(inventory));
         return generated.substring(0, idx).trim();
+    }
+
+    static List<String> parseInventoryItems(String inventoryLine, List<String> currentInventory) {
+        String trimmedLine = inventoryLine.trim();
+        if (trimmedLine.isEmpty() || trimmedLine.equalsIgnoreCase("inchangé")) {
+            return new ArrayList<>(currentInventory);
+        }
+
+        List<String> items = new ArrayList<>();
+        for (String item : trimmedLine.split(",")) {
+            String trimmedItem = item.trim();
+            if (!trimmedItem.isEmpty()) {
+                items.add(trimmedItem);
+            }
+        }
+        return items;
+    }
+
+    static List<String> parseChoices(String generated) {
+        return findTrailingChoices(generated).choices;
+    }
+
+    static String removeTrailingChoices(String generated) {
+        ChoiceBlock block = findTrailingChoices(generated);
+        return block.choices.isEmpty() ? generated : generated.substring(0, block.start).stripTrailing();
+    }
+
+    private static ChoiceBlock findTrailingChoices(String generated) {
+        int end = generated.length();
+        while (end > 0 && Character.isWhitespace(generated.charAt(end - 1))) {
+            end--;
+        }
+
+        int lineEnd = end;
+        int start = end;
+        List<String> choices = new ArrayList<>();
+        while (lineEnd > 0) {
+            int lineStart = generated.lastIndexOf('\n', lineEnd - 1) + 1;
+            Matcher matcher = CHOICE_LINE.matcher(generated.substring(lineStart, lineEnd).trim());
+            if (!matcher.matches()) {
+                break;
+            }
+            choices.add(0, matcher.group(1).trim().replace("**", ""));
+            start = lineStart;
+            lineEnd = lineStart - 1;
+        }
+
+        if (choices.size() < 2 || choices.size() > 3) {
+            return new ChoiceBlock(generated.length(), List.of());
+        }
+        return new ChoiceBlock(start, choices);
+    }
+
+    private static final class ChoiceBlock {
+        private final int start;
+        private final List<String> choices;
+
+        private ChoiceBlock(int start, List<String> choices) {
+            this.start = start;
+            this.choices = choices;
+        }
     }
 
     /**
@@ -317,6 +488,7 @@ public class DialogScreen implements Screen {
         }
 
         storyTextArea.appendText("\n\n> " + userInput + "\n");
+        clearChoices();
         userInputField.setText("");
         setGenerating(true);
         storyTextArea.appendText("\n[Le maître du donjon réfléchit...]\n");
@@ -331,11 +503,14 @@ public class DialogScreen implements Screen {
                 Gdx.app.postRunnable(() -> {
                     replaceThinking();
                     String storyPart = extractInventory(generated);
-                    storyTextArea.appendText("\n" + storyPart + "\n");
+                    List<String> choices = parseChoices(storyPart);
+                    String narrative = removeTrailingChoices(storyPart);
+                    storyTextArea.appendText("\n" + narrative + "\n");
+                    updateChoices(choices);
                     requestScrollToBottom();
                     setGenerating(false);
                     saveStory();
-                    updateSceneImage(storyPart);
+                    updateSceneImage(narrative);
                     Gdx.app.log("DialogScreen", "Réponse ajoutée à l'UI et sauvegardée.");
                 });
             } catch (Exception e) {

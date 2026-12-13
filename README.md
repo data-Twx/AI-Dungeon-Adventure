@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Jeu d'aventure textuel interactif propulsé par l'API **Mistral**, développé en Java avec **libGDX**.
+Jeu d'aventure textuel interactif avec un backend **Ollama local**, développé en Java avec **libGDX**.
 
 ## 📜 Licence
 Ce projet est sous **licence MIT**. Vous pouvez donc librement utiliser, modifier et distribuer ce code, même dans un cadre commercial, à condition d'inclure une copie de la licence et de l'avis de copyright.
@@ -16,14 +16,15 @@ Consultez le fichier [LICENSE](LICENSE) pour plus de détails.
 ```bash
 git clone --branch windows11-port https://github.com/data-Twx/AI-Dungeon-Adventure.git
 cd AI-Dungeon-Adventure
-$env:MISTRAL_API_KEY = "votre_cle_api_mistral"
+# Ollama doit être lancé avec le modèle lfm3-jdr disponible.
 .\gradlew desktop:run
 ```
+
+Par défaut, le jeu contacte Ollama à `http://localhost:11434`. Pour utiliser une autre adresse, définissez `OLLAMA_URL`.
 
 ## 🌐 Lancer uniquement le serveur web (sans fenêtre de jeu)
 
 ```bash
-$env:MISTRAL_API_KEY = "votre_cle_api_mistral"
 .\gradlew desktop:runWebServer
 ```
 
@@ -34,7 +35,7 @@ Le serveur tourne sur **http://localhost:8080**.
 | Méthode | Endpoint | Description |
 |---|---|---|
 | GET | `/` | Page d'accueil |
-| GET | `/health` | État du serveur + vérification de la clé API |
+| GET | `/health` | État du serveur et backend configuré |
 | POST | `/generate?prompt=...` | Génère la suite de l'histoire (historique conservé) |
 | POST | `/reset` | Nouvelle partie (reset de l'historique) |
 
@@ -48,7 +49,7 @@ curl -X POST "http://localhost:8080/reset"
 ## ✨ Fonctionnalités
 
 - **Mode textuel graphique** (libGDX) : zone de narration, champ de saisie, bouton Soumettre
-- **Appels Mistral asynchrones** : l'interface ne freeze pas pendant la génération
+- **Appels Ollama asynchrones** : l'interface ne freeze pas pendant la génération
 - **Historique de conversation** : le modèle garde le contexte de toute la partie
 - **Sauvegarde automatique** de la partie dans `save_story.txt` + bouton « Nouvelle partie »
 - **Serveur web intégré** NanoHTTPD avec API REST

@@ -20,7 +20,8 @@ public class MistralClient {
             "Tu es le maître du donjon d'un jeu d'aventure textuel (AI Dungeon). " +
             "RÈGLE ABSOLUE : réponds UNIQUEMENT en français, jamais en anglais, et ne montre aucun raisonnement interne. " +
             "Raconte l'histoire à la deuxième personne, de façon immersive et concise (150-250 mots). " +
-            "Termine chaque réponse par 2 ou 3 choix d'action possibles. " +
+            "Termine chaque réponse par 2 ou 3 choix d'action possibles, chacun sur sa propre ligne et numéroté " +
+            "exactement ainsi : 1. ..., 2. ..., 3. ... (le troisième est facultatif). " +
             "Enfin, sur la toute dernière ligne, écris exactement : INVENTAIRE: <liste des objets/sorts/potions " +
             "que possède le héros, séparés par des virgules — ou 'inchangé' s'il n'y a pas de changement>.";
 

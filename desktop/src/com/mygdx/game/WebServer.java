@@ -60,8 +60,10 @@ public class WebServer extends NanoHTTPD {
             }
 
             if (path.equals("/health") && session.getMethod() == Method.GET) {
-                boolean keyOk = System.getenv("MISTRAL_API_KEY") != null;
-                return json(new JSONObject().put("status", "ok").put("mistralKeyConfigured", keyOk).toString());
+                return json(new JSONObject()
+                        .put("status", "ok")
+                        .put("backend", getClient().getBackendLabel())
+                        .toString());
             }
 
             if (path.equals("/reset") && session.getMethod() == Method.POST) {
@@ -88,7 +90,7 @@ public class WebServer extends NanoHTTPD {
                     new JSONObject().put("error", e.getMessage()).toString());
         } catch (IOException e) {
             return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "application/json",
-                    new JSONObject().put("error", "Erreur API Mistral : " + e.getMessage()).toString());
+                    new JSONObject().put("error", "Erreur backend Ollama : " + e.getMessage()).toString());
         }
     }
 

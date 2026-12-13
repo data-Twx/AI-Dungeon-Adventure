@@ -5,7 +5,8 @@ plugins {
 sourceSets {
     main {
         java {
-            srcDirs = ['src']
+            srcDirs = ['src/com/mygdx/game']
+            exclude 'imagegenerator/**'
         }
     }
 }

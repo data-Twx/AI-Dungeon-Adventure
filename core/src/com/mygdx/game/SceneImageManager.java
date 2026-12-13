@@ -1,100 +1,77 @@
+package com.mygdx.game;
+
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
-import com.badlogic.gdx.graphics.Pixmap;
-import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
-import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
+import com.mygdx.game.utils.GeminiImageGenerator;
 
-import java.io.IOException;
-import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
- * Gère l'affichage des images de scène en utilisant un générateur d'images.
+ * Gère la génération et l'affichage asynchrones d'une image de scène.
  */
-public class SceneImageManager {
+public class SceneImageManager implements AutoCloseable {
     private final Image image;
-    private ImageGenerator imageGenerator;
+    private final ExecutorService imageWorker = Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "scene-image-generator");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private volatile boolean disposed;
+    private Texture texture;
 
     public SceneImageManager(Image image) {
         this.image = image;
-        // Initialise le générateur d'images (par défaut : Groq)
-        this.imageGenerator = new GroqImageClient();
     }
 
-    /**
-     * Charge une image de scène en utilisant le générateur d'images configuré.
-     * @param sceneDescription Description textuelle de la scène.
-     */
     public void loadSceneImage(String sceneDescription) {
-        try {
-            // Génère l'image via l'API configurée
-            String imageUrl = imageGenerator.generateImage(sceneDescription);
-
-            // Télécharge l'image depuis l'URL
-            Pixmap pixmap = new Pixmap(new FileHandle(imageUrl));
-            image.setDrawable(new PixmapDrawable(pixmap));
-            image.setVisible(true);
-        } catch (IOException e) {
-            System.err.println("Erreur génération image : " + e.getMessage());
-            // Affiche une image par défaut en cas d'erreur
-            Pixmap defaultPixmap = new Pixmap(Gdx.files.internal("images/default_scene.png"));
-            image.setDrawable(new PixmapDrawable(defaultPixmap));
+        if (sceneDescription == null || sceneDescription.isBlank()) {
+            return;
         }
-    }
 
-    /**
-     * Change le générateur d'images (ex: passer de Groq à Google).
-     * @param generator Le nouveau générateur d'images.
-     */
-    public void setImageGenerator(ImageGenerator generator) {
-        this.imageGenerator = Objects.requireNonNull(generator, "Le générateur ne peut pas être null !");
-    }
-<<<<<<< Updated upstream
-}
-=======
-
-    /** Texture actuellement affichée : action si visible, sinon décor. */
-    public Texture getCurrentTexture() {
-        return actionVisible && currentAction != null ? currentAction : currentDecor;
-    }
-
-    private void generate(String key, ImageType type, String prompt, int width, int height) {
-        pool.submit(() -> {
+        String outputPath = "scenes/scene_" + Integer.toUnsignedString(sceneDescription.hashCode()) + ".png";
+        imageWorker.submit(() -> {
+            FileHandle file;
             try {
-                String url = grok.generateImage(prompt, width, height);
-                byte[] data;
-                try (var in = new URI(url).toURL().openStream()) {
-                    data = in.readAllBytes();
-                }
-                final byte[] imageBytes = data;
-                Gdx.app.postRunnable(() -> {
-                    try {
-                        Pixmap pixmap = new Pixmap(imageBytes, 0, imageBytes.length);
-                        Texture texture = new Texture(pixmap);
-                        pixmap.dispose();
-                        cache.put(key, texture);
-                        if (type == ImageType.DECOR) {
-                            currentDecor = texture;
-                        } else {
-                            showAction(texture);
-                        }
-                        listener.onImageReady(type, texture);
-                    } catch (Exception e) {
-                        listener.onImageError(type, e.getMessage());
-                    }
-                });
-            } catch (Exception e) {
-                listener.onImageError(type, e.getMessage());
+                file = GeminiImageGenerator.getOrGenerateImage(sceneDescription, outputPath);
+            } catch (RuntimeException e) {
+                Gdx.app.error("SceneImageManager", "Erreur pendant la génération de l'image.", e);
+                return;
             }
+            if (file == null) {
+                Gdx.app.error("SceneImageManager", "Impossible de générer l'image de la scène.");
+                return;
+            }
+
+            Gdx.app.postRunnable(() -> {
+                if (disposed) {
+                    return;
+                }
+                try {
+                    Texture nextTexture = new Texture(file);
+                    if (texture != null) {
+                        texture.dispose();
+                    }
+                    texture = nextTexture;
+                    image.setDrawable(new TextureRegionDrawable(texture));
+                    image.setVisible(true);
+                } catch (RuntimeException e) {
+                    Gdx.app.error("SceneImageManager", "Impossible d'afficher l'image générée.", e);
+                }
+            });
         });
     }
 
     @Override
-    public void dispose() {
-        pool.shutdown();
-        cache.values().forEach(Texture::dispose);
-        cache.clear();
+    public void close() {
+        disposed = true;
+        imageWorker.shutdownNow();
+        if (texture != null) {
+            texture.dispose();
+            texture = null;
+        }
     }
 }
->>>>>>> Stashed changes
