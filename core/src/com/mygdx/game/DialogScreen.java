@@ -45,6 +45,7 @@ public class DialogScreen implements Screen {
     private final MistralClient mistralClient;
     private final com.badlogic.gdx.scenes.scene2d.ui.List<String> inventoryList;
     private final ArrayList<String> inventory = new ArrayList<>();
+    private final ArrayList<String> availableChoices = new ArrayList<>();
     private final Image sceneImage;
     private Texture sceneTexture;
     private Table contextMenu;
@@ -209,20 +210,32 @@ public class DialogScreen implements Screen {
     }
 
     private void showContextMenu(float stageX, float stageY) {
+        if (generating) return;
         dismissContextMenu();
 
         contextMenu = new Table();
         contextMenu.setBackground(skin.newDrawable("white", new Color(0.10f, 0.10f, 0.14f, 0.98f)));
         contextMenu.pad(12);
-        contextMenu.add(new Label("À toi de jouer !", skin, "title")).left().padBottom(4).row();
-        contextMenu.add(new Label("Choisis une action à tenter", skin)).left().padBottom(8).row();
+        contextMenu.add(new Label("À toi de jouer !", skin, "title")).left().padBottom(8).row();
+
+        if (availableChoices.isEmpty()) {
+            Label hint = new Label("Envoie une action pour recevoir les choix du maître du jeu.", skin);
+            hint.setWrap(true);
+            contextMenu.add(hint).width(300).left().padBottom(8).row();
+        } else {
+            contextMenu.add(new Label("Choix du maître du jeu", skin)).left().padBottom(6).row();
+            for (String choice : availableChoices) {
+                addContextChoice(contextMenu, choice);
+            }
+            contextMenu.add(new Label("Ou tente une autre action", skin)).left().padTop(4).padBottom(6).row();
+        }
 
         addContextAction(contextMenu, "Observer les alentours", "J'observe attentivement les alentours.");
         addContextAction(contextMenu, "Explorer plus loin", "J'explore les environs avec prudence.");
         addContextAction(contextMenu, "Parler à quelqu'un", "Je cherche quelqu'un à qui parler.");
         addContextAction(contextMenu, "Consulter l'inventaire", "Je vérifie ce que je possède.");
 
-        Label hint = new Label("Clic droit pour ouvrir · Échap pour fermer", skin);
+        Label hint = new Label("Clic droit · Échap pour fermer", skin);
         contextMenu.add(hint).left().padTop(7);
 
         contextMenu.pack();
@@ -246,6 +259,21 @@ public class DialogScreen implements Screen {
         menu.add(action).width(260).height(36).fillX().padBottom(4).row();
     }
 
+    private void addContextChoice(Table menu, String choice) {
+        TextButton action = new TextButton(choice, skin);
+        action.getLabel().setWrap(true);
+        action.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                if (generating) return;
+                userInputField.setText(choice);
+                dismissContextMenu();
+                handleUserInput();
+            }
+        });
+        menu.add(action).width(420).height(56).fillX().padBottom(5).row();
+    }
+
     private void dismissContextMenu() {
         if (contextMenu != null) {
             contextMenu.remove();
@@ -254,6 +282,8 @@ public class DialogScreen implements Screen {
     }
 
     private void updateChoices(List<String> choices) {
+        availableChoices.clear();
+        availableChoices.addAll(choices);
         choicePanel.clearChildren();
         if (choices.isEmpty()) {
             choicePanel.setVisible(false);
@@ -279,6 +309,7 @@ public class DialogScreen implements Screen {
     }
 
     private void clearChoices() {
+        availableChoices.clear();
         choicePanel.clearChildren();
         choicePanel.setVisible(false);
     }
