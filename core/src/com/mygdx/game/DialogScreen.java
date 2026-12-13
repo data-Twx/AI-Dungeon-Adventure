@@ -354,25 +354,16 @@ public class DialogScreen implements Screen {
         skin.add("white", new Texture(pixmap));
         pixmap.dispose();
 
-        // Charger les fonts depuis le classpath interne sous fonts/
-        FreeTypeFontParameter param = new FreeTypeFontParameter();
-        param.size = 16;
-        param.characters = FreeTypeFontGenerator.DEFAULT_CHARS;
-        FreeTypeFontGenerator generator = new FreeTypeFontGenerator(Gdx.files.internal("fonts/Roboto-Regular.ttf"));
-        BitmapFont font = generator.generateFont(param); // Taille pour le texte narratif
-        generator.dispose();
-
         FreeTypeFontParameter paramPixel = new FreeTypeFontParameter();
         paramPixel.size = 12;
         paramPixel.characters = FreeTypeFontGenerator.DEFAULT_CHARS;
         FreeTypeFontGenerator generatorPixel = new FreeTypeFontGenerator(Gdx.files.internal("fonts/PressStart2P.ttf"));
-        BitmapFont pixelFont = generatorPixel.generateFont(paramPixel); // Taille pour l'UI
+        BitmapFont pixelFont = generatorPixel.generateFont(paramPixel);
         generatorPixel.dispose();
 
-        // Styles pour le texte narratif
-        Label.LabelStyle labelStyle = new Label.LabelStyle(font, Color.WHITE);
+        Label.LabelStyle labelStyle = new Label.LabelStyle(pixelFont, Color.WHITE);
         skin.add("default", labelStyle);
-        skin.add("title", new Label.LabelStyle(font, new Color(0.95f, 0.85f, 0.45f, 1f)));
+        skin.add("title", new Label.LabelStyle(pixelFont, new Color(0.95f, 0.85f, 0.45f, 1f)));
 
         // Styles pour les boutons et champs de texte
         TextButton.TextButtonStyle textButtonStyle = new TextButton.TextButtonStyle(
