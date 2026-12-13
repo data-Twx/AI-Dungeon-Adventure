@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit;
 public class MistralClient {
     private static final String OLLAMA_URL = envOrDefault("OLLAMA_URL", "http://localhost:11434");
     // Modèle fine-tuné pour le JDR (GGUF importé dans Ollama sous le nom "lfm3-jdr")
-    private static final String OLLAMA_MODEL = envOrDefault("OLLAMA_MODEL", "lfm3-jdr");
+    private static final String OLLAMA_MODEL = "lfm3-jdr"; // forcer le modèle
 
     private static final String SYSTEM_PROMPT =
             "Tu es le maître du donjon d'un jeu d'aventure textuel (AI Dungeon). " +

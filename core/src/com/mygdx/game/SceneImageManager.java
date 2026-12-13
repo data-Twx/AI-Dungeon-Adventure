@@ -50,4 +50,51 @@ public class SceneImageManager {
     public void setImageGenerator(ImageGenerator generator) {
         this.imageGenerator = Objects.requireNonNull(generator, "Le générateur ne peut pas être null !");
     }
+<<<<<<< Updated upstream
 }
+=======
+
+    /** Texture actuellement affichée : action si visible, sinon décor. */
+    public Texture getCurrentTexture() {
+        return actionVisible && currentAction != null ? currentAction : currentDecor;
+    }
+
+    private void generate(String key, ImageType type, String prompt, int width, int height) {
+        pool.submit(() -> {
+            try {
+                String url = grok.generateImage(prompt, width, height);
+                byte[] data;
+                try (var in = new URI(url).toURL().openStream()) {
+                    data = in.readAllBytes();
+                }
+                final byte[] imageBytes = data;
+                Gdx.app.postRunnable(() -> {
+                    try {
+                        Pixmap pixmap = new Pixmap(imageBytes, 0, imageBytes.length);
+                        Texture texture = new Texture(pixmap);
+                        pixmap.dispose();
+                        cache.put(key, texture);
+                        if (type == ImageType.DECOR) {
+                            currentDecor = texture;
+                        } else {
+                            showAction(texture);
+                        }
+                        listener.onImageReady(type, texture);
+                    } catch (Exception e) {
+                        listener.onImageError(type, e.getMessage());
+                    }
+                });
+            } catch (Exception e) {
+                listener.onImageError(type, e.getMessage());
+            }
+        });
+    }
+
+    @Override
+    public void dispose() {
+        pool.shutdown();
+        cache.values().forEach(Texture::dispose);
+        cache.clear();
+    }
+}
+>>>>>>> Stashed changes
