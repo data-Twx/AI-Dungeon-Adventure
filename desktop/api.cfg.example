@@ -1,0 +1,4 @@
+# Configuration pour les APIs d'images
+GEMINI_API_KEY=ta_clef_api_google
+GROQ_API_KEY=ta_clef_api_groq
+# Ignorez ce fichier (.gitignore) et créez api.cfg pour vos clés locales.
