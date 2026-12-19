@@ -21,7 +21,27 @@ cd AI-Dungeon-Adventure
 ```
 
 Par défaut, le jeu contacte Ollama à `http://localhost:11434`. Pour utiliser une autre adresse, définissez `OLLAMA_URL`.
-La génération d'images utilise l'API OpenAI Images : configurez `OPENAI_API_KEY` dans `api.cfg` ou dans l'environnement. Les images générées sont mises en cache localement.
+
+### Configurer la génération d'images
+
+La génération d'images utilise l'API OpenAI Images. Copiez `api.cfg.example` vers `api.cfg`, puis renseignez `OPENAI_API_KEY`. Vous pouvez aussi définir cette clé dans les variables d'environnement. Ne partagez pas et ne versionnez pas votre fichier `api.cfg`.
+
+Les images générées sont enregistrées dans `scenes/` et réutilisées depuis le cache. Au démarrage, le jeu restaure l'image de la dernière partie sauvegardée ou, si nécessaire, la dernière image disponible dans le cache. Pour limiter les appels API :
+
+- Un décor conserve la même image pendant les actions et dialogues. Quitter un lieu puis y revenir recharge son image en cache.
+- Un combat utilise une image. Une seule image supplémentaire peut être créée si le combat contre un boss colossal dépasse quatre échanges ou si le joueur utilise un sort ou un artefact marqué trois étoiles dans son inventaire.
+- Les attaques ordinaires et les objets d'une ou deux étoiles gardent l'image du combat en cours.
+
+L'illustration est centrée et agrandie selon la taille de la fenêtre.
+
+### Vérifier ou compiler le projet
+
+```powershell
+.\gradlew test
+.\gradlew build
+```
+
+La première commande lance les tests JUnit; la seconde compile et assemble les modules Gradle.
 
 ## 🌐 Lancer uniquement le serveur web (sans fenêtre de jeu)
 
