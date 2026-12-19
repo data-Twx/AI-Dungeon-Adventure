@@ -1,3 +1,4 @@
-# Configuration pour les APIs d'images
+# Configuration des API d'images
+OPENAI_API_KEY=ta_clef_api_openai
 GEMINI_API_KEY=ta_clef_api_google
 GROQ_API_KEY=ta_clef_api_groq

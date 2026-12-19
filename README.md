@@ -21,6 +21,7 @@ cd AI-Dungeon-Adventure
 ```
 
 Par défaut, le jeu contacte Ollama à `http://localhost:11434`. Pour utiliser une autre adresse, définissez `OLLAMA_URL`.
+La génération d'images utilise l'API OpenAI Images : configurez `OPENAI_API_KEY` dans `api.cfg` ou dans l'environnement. Les images générées sont mises en cache localement.
 
 ## 🌐 Lancer uniquement le serveur web (sans fenêtre de jeu)
 
