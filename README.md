@@ -86,4 +86,4 @@ desktop/src/com/mygdx/game/ → DesktopLauncher, WebServer
 ```
 
 ---
-© 2026 [ton pseudo] – Projet sous licence MIT
+© 2026 [data-Twx] – Projet sous licence MIT
